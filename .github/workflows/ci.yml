@@ -152,21 +152,26 @@ jobs:
         run: cat php-server.log || true
 
   database:
-    name: Databáza (import schémy)
+    name: Databáza (MySQL ${{ matrix.mysql }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Produkčný server beží na MySQL (nie MariaDB/XAMPP). CHECK obmedzenia
+        # MySQL vynucuje až od 8.0.16, preto sa testuje 8.0 aj aktuálna LTS 8.4.
+        mysql: ["8.0", "8.4"]
     services:
-      # Rovnaká verzia ako v XAMPP.
-      mariadb:
-        image: mariadb:10.4
+      mysql:
+        image: mysql:${{ matrix.mysql }}
         env:
-          MARIADB_ROOT_PASSWORD: root
+          MYSQL_ROOT_PASSWORD: root
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -proot"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
           --health-interval=5s
           --health-timeout=5s
-          --health-retries=20
+          --health-retries=30
     steps:
       - uses: actions/checkout@v5
 
@@ -176,7 +181,45 @@ jobs:
             echo "::notice::Súbor database/mysql/schema.sql zatiaľ neexistuje, kontrola sa preskočila."
             exit 0
           fi
-          mysql -h 127.0.0.1 -u root -proot -e "CREATE DATABASE smartlab CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-          mysql -h 127.0.0.1 -u root -proot smartlab < database/mysql/schema.sql
+          db() { mysql -h 127.0.0.1 -u root -proot --default-character-set=utf8mb4 "$@"; }
+          db -e "SELECT VERSION()"
+          db -e "CREATE DATABASE smartlab CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          # Dvakrát po sebe – skript musí ísť spustiť opakovane.
+          db smartlab < database/mysql/schema.sql
+          db smartlab < database/mysql/schema.sql
           echo "Vytvorené tabuľky:"
-          mysql -h 127.0.0.1 -u root -proot smartlab -e "SHOW TABLES"
+          db smartlab -e "SHOW TABLES"
+
+      - name: Kontrola obmedzení
+        run: |
+          [ -f database/mysql/schema.sql ] || exit 0
+          db() { mysql -h 127.0.0.1 -u root -proot --default-character-set=utf8mb4 -N -B smartlab "$@"; }
+          echo "Tabuľky: $(db -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'smartlab'")"
+          echo "Cudzie kľúče: $(db -e "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = 'smartlab'")"
+          echo "CHECK obmedzenia: $(db -e "SELECT COUNT(*) FROM information_schema.check_constraints WHERE constraint_schema = 'smartlab'")"
+
+          # Neplatný INSERT musí zlyhať práve na danom CHECK obmedzení, nie na inej chybe.
+          expect_check() {
+            local name=$1 sql=$2 out
+            if out=$(db -e "$sql" 2>&1); then
+              echo "::error::Obmedzenie $name sa nevynucuje (neplatný záznam bol uložený)."
+              exit 1
+            fi
+            if ! grep -q "$name" <<< "$out"; then
+              echo "::error::Očakávalo sa porušenie $name, ale nastala iná chyba: $out"
+              exit 1
+            fi
+            echo "OK: $name odmietlo neplatnú hodnotu"
+          }
+
+          db -e "INSERT INTO osoba (meno, priezvisko, email, telefonne_cislo) VALUES ('Test', 'Test', 'test@example.com', '0')"
+          db -e "INSERT INTO spravca (osoba_id) VALUES (1)"
+          expect_check priestor_kapacita_ck "INSERT INTO priestor
+            (nazov, typ, umiestnenie, kapacita, popis, spravca_osoba_id, pondelok, utorok, streda, stvrtok, piatok, sobota, nedela)
+            VALUES ('x', 'x', 'x', 0, 'x', 1, '', '', '', '', '', '', '')"
+          expect_check rezervacia_priestoru_stav_ck "INSERT INTO rezervacia_priestoru
+            (ucel, datum_cas_zaciatku, datum_cas_konca, stav, datum_vytvorenia, osoba_osoba_id)
+            VALUES ('x', '2026-01-01 10:00', '2026-01-01 12:00', 'Pending ', NOW(), 1)"
+          expect_check rezervacia_priestoru_cas_ck "INSERT INTO rezervacia_priestoru
+            (ucel, datum_cas_zaciatku, datum_cas_konca, stav, datum_vytvorenia, osoba_osoba_id)
+            VALUES ('x', '2026-01-01 12:00', '2026-01-01 10:00', 'pending', NOW(), 1)"
