@@ -7,20 +7,22 @@ use App\Core\ApiProblem;
 use App\Core\ProtectedApi;
 use App\Core\Router;
 use PDO;
+use JsonException;
 use Throwable;
 
 final class AdminController
 {
-    private const ADMIN = ['admin'];
-    private const ROLES = ['student', 'manager', 'admin'];
-    private const SELECT = 'SELECT CAST(id AS CHAR) AS id, kind AS type, name, description,
-        capacity, quantity, location, opening_hours AS openingHours, archived_at AS archivedAt FROM resources';
+    private const array ADMIN = ['admin'];
+    private const array ROLES = ['student', 'manager', 'admin'];
+    private const string SELECT = 'SELECT CAST(id AS CHAR) AS id, typ AS type, nazov AS name, popis AS description,
+        kapacita AS capacity, celkove_mnozstvo AS quantity, umiestnenie AS location,
+        otvaracie_hodiny AS openingHours, datum_archivacie AS archivedAt FROM zdroj';
 
     public static function register(Router $router): void
     {
         $router->add('GET', '/api/admin/resources', static fn () => ProtectedApi::run(
             self::ADMIN, false, static fn (PDO $db) => array_map(self::resource(...),
-                $db->query(self::SELECT . ' ORDER BY name, id')->fetchAll())
+                $db->query(self::SELECT . ' ORDER BY nazov, id')->fetchAll())
         ));
         $router->add('POST', '/api/admin/resources', static fn () => ProtectedApi::run(
             self::ADMIN, true, static fn (PDO $db) => self::save($db, null), 201
@@ -31,7 +33,7 @@ final class AdminController
         $router->add('DELETE', '/api/admin/resources/{id}', static fn (string $id) => ProtectedApi::run(
             self::ADMIN, true, static function (PDO $db) use ($id): array {
                 $id = ProtectedApi::id($id);
-                $query = $db->prepare('UPDATE resources SET archived_at = COALESCE(archived_at, UTC_TIMESTAMP()) WHERE id = ?');
+                $query = $db->prepare('UPDATE zdroj SET datum_archivacie = COALESCE(datum_archivacie, UTC_TIMESTAMP()) WHERE id = ?');
                 $query->execute([$id]);
                 return self::find($db, $id);
             }
@@ -50,6 +52,7 @@ final class AdminController
         ));
     }
 
+    /** @throws Throwable */
     private static function save(PDO $db, ?string $id): array
     {
         $body = ProtectedApi::body();
@@ -66,8 +69,8 @@ final class AdminController
                 throw new ApiProblem('INVALID_RESOURCE', 'Zadajte typ a platnú kapacitu alebo množstvo.', 400);
             }
             if ($kind === 'equipment' && $old && $amount < $old['quantity']) {
-                $busy = $db->prepare("SELECT 1 FROM reservations WHERE resource_id = ? AND ends_at > UTC_TIMESTAMP()
-                    AND status IN ('pending', 'approved') LIMIT 1");
+                $busy = $db->prepare("SELECT 1 FROM rezervacia WHERE zdroj_id = ? AND datum_cas_konca > UTC_TIMESTAMP()
+                    AND stav IN ('pending', 'approved') LIMIT 1");
                 $busy->execute([$id]);
                 if ($busy->fetch()) {
                     throw new ApiProblem('RESOURCE_CONFLICT', 'Zdroj má aktívne rezervácie.', 409);
@@ -84,13 +87,13 @@ final class AdminController
                 $hours,
             ];
             if ($id === null) {
-                $write = $db->prepare('INSERT INTO resources
-                    (kind, name, description, capacity, quantity, location, opening_hours) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                $write = $db->prepare('INSERT INTO zdroj
+                    (typ, nazov, popis, kapacita, celkove_mnozstvo, umiestnenie, otvaracie_hodiny) VALUES (?, ?, ?, ?, ?, ?, ?)');
                 $write->execute($params);
                 $id = $db->lastInsertId();
             } else {
-                $write = $db->prepare('UPDATE resources SET kind = ?, name = ?, description = ?,
-                    capacity = ?, quantity = ?, location = ?, opening_hours = ? WHERE id = ?');
+                $write = $db->prepare('UPDATE zdroj SET typ = ?, nazov = ?, popis = ?,
+                    kapacita = ?, celkove_mnozstvo = ?, umiestnenie = ?, otvaracie_hodiny = ? WHERE id = ?');
                 $write->execute([...$params, $id]);
             }
             $result = self::find($db, $id);
@@ -102,6 +105,7 @@ final class AdminController
         }
     }
 
+    /** @throws JsonException */
     private static function hours(mixed $value): ?string
     {
         if ($value === null) {
@@ -146,11 +150,11 @@ final class AdminController
 
     private static function users(PDO $db, ?string $id = null): array
     {
-        $sql = "SELECT CAST(p.id AS CHAR) AS id, CONCAT_WS(' ', p.first_name, p.last_name) AS name,
-            p.email, a.active, GROUP_CONCAT(r.role ORDER BY r.role) AS roleList
-            FROM people p JOIN accounts a ON a.person_id = p.id LEFT JOIN account_roles r ON r.person_id = p.id";
-        $query = $db->prepare($sql . ($id === null ? '' : ' WHERE p.id = ?') .
-            ' GROUP BY p.id, a.active ORDER BY name, p.id');
+        $sql = "SELECT CAST(p.osoba_id AS CHAR) AS id, CONCAT_WS(' ', p.meno, p.priezvisko) AS name,
+            p.email, a.stav_uctu AS active, GROUP_CONCAT(r.rola ORDER BY r.rola) AS roleList
+            FROM osoba p JOIN prihlasovacie_ucty a ON a.osoba_id = p.osoba_id LEFT JOIN roly_uctov r ON r.osoba_id = p.osoba_id";
+        $query = $db->prepare($sql . ($id === null ? '' : ' WHERE p.osoba_id = ?') .
+            ' GROUP BY p.osoba_id, a.stav_uctu ORDER BY name, p.osoba_id');
         $query->execute($id === null ? [] : [$id]);
         $rows = array_map(static function (array $row): array {
             $row['active'] = (bool) $row['active'];
@@ -161,6 +165,7 @@ final class AdminController
         return $id === null ? $rows : ($rows[0] ?? throw new ApiProblem('USER_NOT_FOUND', 'Účet sa nenašiel.', 404));
     }
 
+    /** @throws Throwable */
     private static function setRoles(PDO $db, string $id): array
     {
         $roles = ProtectedApi::body()['roles'] ?? null;
@@ -174,17 +179,17 @@ final class AdminController
         }
         $db->beginTransaction();
         try {
-            $admins = $db->query("SELECT r.person_id FROM account_roles r JOIN accounts a ON a.person_id = r.person_id
-                WHERE r.role = 'admin' AND a.active = 1 ORDER BY r.person_id FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN);
+            $admins = $db->query("SELECT r.osoba_id FROM roly_uctov r JOIN prihlasovacie_ucty a ON a.osoba_id = r.osoba_id
+                WHERE r.rola = 'admin' AND a.stav_uctu = 1 ORDER BY r.osoba_id FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN);
             $user = self::users($db, $id);
             if ($user['active'] && in_array('admin', $user['roles'], true) &&
                 !in_array('admin', $roles, true) && count($admins) <= 1
             ) {
                 throw new ApiProblem('LAST_ADMIN', 'Poslednému aktívnemu administrátorovi nemožno odobrať rolu.', 409);
             }
-            $delete = $db->prepare('DELETE FROM account_roles WHERE person_id = ?');
+            $delete = $db->prepare('DELETE FROM roly_uctov WHERE osoba_id = ?');
             $delete->execute([$id]);
-            $insert = $db->prepare('INSERT INTO account_roles (person_id, role) VALUES (?, ?)');
+            $insert = $db->prepare('INSERT INTO roly_uctov (osoba_id, rola) VALUES (?, ?)');
             foreach (array_unique($roles) as $role) {
                 $insert->execute([$id, $role]);
             }
@@ -197,6 +202,7 @@ final class AdminController
         }
     }
 
+    /** @throws Throwable */
     private static function upload(PDO $db, string $id): array
     {
         self::find($db, $id);
@@ -223,7 +229,7 @@ final class AdminController
             throw new ApiProblem('UPLOAD_UNAVAILABLE', 'Obrázok sa nepodarilo uložiť.', 503);
         }
         try {
-            $write = $db->prepare('INSERT INTO resource_images (resource_id, filename, media_type) VALUES (?, ?, ?)');
+            $write = $db->prepare('INSERT INTO obrazky_zdrojov (zdroj_id, nazov_suboru, typ_media) VALUES (?, ?, ?)');
             $write->execute([$id, $filename, $mime]);
         } catch (Throwable $error) {
             unlink($path);

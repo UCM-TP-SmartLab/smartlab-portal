@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Core;
 
 use RuntimeException;
+use Random\RandomException;
 
 final class Session
 {
@@ -32,8 +33,14 @@ final class Session
         if (!session_regenerate_id(true)) {
             throw new RuntimeException('Reláciu sa nepodarilo obnoviť.');
         }
-        $token = bin2hex(random_bytes(32));
-        $_SESSION = ['person_id' => $personId, 'csrf_token' => $token];
+        try {
+            $token = bin2hex(random_bytes(32));
+        } catch (RandomException $exception) {
+            throw new RuntimeException('Reláciu sa nepodarilo zabezpečiť.', 0, $exception);
+        }
+        $_SESSION = [];
+        $_SESSION['person_id'] = $personId;
+        $_SESSION['csrf_token'] = $token;
 
         return $token;
     }

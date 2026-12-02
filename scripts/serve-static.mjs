@@ -13,7 +13,8 @@ const mime = {
   ".txt": "text/plain",
   ".xml": "application/xml",
 };
-createServer((req, res) => {
+/** @type {import("node:http").RequestListener} */
+const serve = (req, res) => {
   try {
     const pathname = decodeURIComponent(
       new URL(req.url || "/", "http://localhost").pathname,
@@ -46,6 +47,7 @@ createServer((req, res) => {
   } catch {
     res.writeHead(400).end();
   }
-}).listen(port, "127.0.0.1", () =>
+};
+createServer(serve).listen(port, "127.0.0.1", () =>
   console.log(`Statický náhľad http://127.0.0.1:${port}`),
 );

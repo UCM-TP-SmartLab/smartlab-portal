@@ -1,12 +1,17 @@
 <a class="skip-link" href="#main">Preskočiť na obsah</a>
-<div class="demo-banner" *ngIf="config.demo">
-  LOKÁLNE DEMO · Syntetické údaje, nič sa neodosiela. Obnovenie stránky vymaže
-  reláciu. <span *ngIf="role$ | async as role">Rola: {{ roles[role] }}</span>
-</div>
+@if (config.demo) {
+  <div class="demo-banner">
+    LOKÁLNE DEMO · Syntetické údaje, nič sa neodosiela. Obnovenie stránky vymaže
+    reláciu.
+    @if (role$ | async; as role) {
+      <span>Rola: {{ roles[role] }}</span>
+    }
+  </div>
+}
 <div class="topline">
   <span>Miesto, kde nápady dostávajú priestor.</span>
   <div>
-    <ng-container *ngIf="{ session: session$ | async } as view">
+    @if ({ session: session$ | async }; as view) {
       <a
         [routerLink]="
           !config.demo && view.session?.role === student
@@ -27,10 +32,10 @@
         "
         >Administrácia</a
       >
-    </ng-container>
-    <ng-container *ngIf="!config.demo">
-      <ng-container *ngIf="session$ | async as session">
-        <ng-container *ngIf="session.id">
+    }
+    @if (!config.demo) {
+      @if (session$ | async; as session) {
+        @if (session.id) {
           <sl-notifications></sl-notifications>
           <button
             mat-button
@@ -40,17 +45,20 @@
           >
             Odhlásiť sa
           </button>
-          <span *ngIf="session.error" role="alert">{{ session.error }}</span>
-        </ng-container>
-      </ng-container>
-    </ng-container>
+          @if (session.error) {
+            <span role="alert">{{ session.error }}</span>
+          }
+        }
+      }
+    }
   </div>
 </div>
 <header class="site-header">
   <a routerLink="/domov" aria-label="SmartLab – domov" (click)="closeMenu()"
     ><img
       class="brand-logo"
-      src="assets/brand/smartlab-logo-horizontalne.svg"
+      ngSrc="assets/brand/smartlab-logo-horizontalne.svg"
+      priority
       alt="SmartLab UCM & Trnava"
       width="190"
       height="66"
@@ -68,17 +76,17 @@
   <nav
     id="primary-navigation"
     aria-label="Hlavná navigácia"
-    [class.is-open]="menuOpen"
     (keydown.escape)="closeMenu()"
   >
-    <a
-      *ngFor="let item of navigation"
-      [routerLink]="item.path"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      (click)="closeMenu()"
-      >{{ item.label }}</a
-    >
+    @for (item of navigation; track item) {
+      <a
+        [routerLink]="item.path"
+        routerLinkActive
+        ariaCurrentWhenActive="page"
+        (click)="closeMenu()"
+        >{{ item.label }}</a
+      >
+    }
   </nav>
   <a
     mat-flat-button
@@ -92,7 +100,7 @@
 <footer class="site-footer">
   <div>
     <img
-      src="assets/brand/smartlab-logo-horizontalne-tmave-pozadie.svg"
+      ngSrc="assets/brand/smartlab-logo-horizontalne-tmave-pozadie.svg"
       width="200"
       height="70"
       alt="SmartLab UCM & Trnava"

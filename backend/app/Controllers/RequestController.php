@@ -8,11 +8,12 @@ use App\Core\ProtectedApi;
 use App\Core\Router;
 use App\Services\RequestService;
 use PDO;
+use Throwable;
 
 final class RequestController
 {
-    private const STUDENT = ['student'];
-    private const MANAGEMENT = ['manager', 'admin'];
+    private const array STUDENT = ['student'];
+    private const array MANAGEMENT = ['manager', 'admin'];
 
     public static function register(Router $router): void
     {
@@ -44,6 +45,7 @@ final class RequestController
         ));
     }
 
+    /** @throws Throwable */
     private static function decide(PDO $db, bool $reservation, string $id, string $actor): array
     {
         $body = ProtectedApi::body();

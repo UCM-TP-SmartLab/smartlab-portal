@@ -10,6 +10,7 @@ use App\Repositories\ResourceRepository;
 use RuntimeException;
 use DateTimeImmutable;
 use DateTimeZone;
+use DateException;
 
 final class ResourceController
 {
@@ -29,8 +30,8 @@ final class ResourceController
         $directory = getenv('RESOURCE_IMAGE_DIRECTORY');
         if ($directory && preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/D', $filename)) {
             try {
-                $query = Database::fromEnvironment()->prepare('SELECT i.media_type FROM resource_images i
-                    JOIN resources r ON r.id = i.resource_id WHERE i.filename = ? AND r.archived_at IS NULL');
+                $query = Database::fromEnvironment()->prepare('SELECT i.typ_media FROM obrazky_zdrojov i
+                    JOIN zdroj r ON r.id = i.zdroj_id WHERE i.nazov_suboru = ? AND r.datum_archivacie IS NULL');
                 $query->execute([$filename]);
                 $type = $query->fetchColumn();
                 $path = $directory . DIRECTORY_SEPARATOR . $filename;
@@ -49,6 +50,17 @@ final class ResourceController
     }
 
     private static function availability(string $kind, string $id, bool $calendar = false): void
+    {
+        try {
+            self::renderAvailability($kind, $id, $calendar);
+        } catch (DateException $error) {
+            error_log($error->getMessage());
+            Response::error('CATALOG_UNAVAILABLE', 'Obsadenosť je dočasne nedostupná.', 503);
+        }
+    }
+
+    /** @throws DateException */
+    private static function renderAvailability(string $kind, string $id, bool $calendar): void
     {
         if (!preg_match('/^[1-9][0-9]{0,19}$/D', $id)) {
             Response::error('INVALID_RESOURCE_ID', 'Neplatný identifikátor zdroja.', 400);
@@ -96,13 +108,14 @@ final class ResourceController
         ], $rows)]);
     }
 
+    /** @throws DateException */
     private static function calendar(string $resourceId, array $rows, DateTimeZone $utc): void
     {
         $format = 'Ymd\\THis\\Z';
         $stamp = (new DateTimeImmutable('now', $utc))->format($format);
         $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SmartLab//Obsadenost//SK'];
         foreach ($rows as $row) {
-            array_push($lines, 'BEGIN:VEVENT', "UID:{$row['id']}-{$resourceId}@smartlab",
+            array_push($lines, 'BEGIN:VEVENT', 'UID:' . $row['id'] . "-$resourceId@smartlab",
                 "DTSTAMP:$stamp",
                 'DTSTART:' . (new DateTimeImmutable($row['starts_at'], $utc))->format($format),
                 'DTEND:' . (new DateTimeImmutable($row['ends_at'], $utc))->format($format),

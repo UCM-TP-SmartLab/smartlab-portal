@@ -18,12 +18,6 @@ export type UiContentKind =
   | "partners"
   | "opportunities";
 export type UiArea = "student" | "management" | "admin";
-export type UiErrorCode =
-  | "unavailable"
-  | "conflict"
-  | "forbidden"
-  | "invalid-response"
-  | "invalid";
 export interface FrontendSession {
   id: string;
   role: UiRole;

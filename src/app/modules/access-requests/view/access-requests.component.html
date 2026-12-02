@@ -7,71 +7,80 @@
     </p>
   </div>
 </section>
-<section
-  class="wrap section"
-  *ngIf="{
+@if (
+  {
     items: access$ | async,
     busy: busy$ | async,
     error: error$ | async,
     loadError: loadError$ | async,
     notice: notice$ | async,
     createdId: createdId$ | async,
-  } as vm"
->
-  <div class="form-layout">
-    <form [formGroup]="formGroup" class="form-card" (ngSubmit)="submit()">
-      <h2>Nová žiadosť</h2>
-      <mat-form-field
-        ><mat-label>Účel prístupu</mat-label
-        ><textarea
-          matInput
-          rows="5"
-          formControlName="purpose"
-          maxlength="1000"
-        ></textarea
-        ><mat-error
-          >Zadajte účel, najviac 1 000 znakov.</mat-error
-        ></mat-form-field
-      >
-      <button
-        mat-flat-button
-        type="submit"
-        [disabled]="vm.busy || !!vm.createdId"
-      >
-        Vytvoriť žiadosť
-      </button>
-    </form>
-    <aside>
-      <h2>Vaše žiadosti</h2>
+  };
+  as vm
+) {
+  <section class="wrap section">
+    <div class="form-layout">
+      <form [formGroup]="formGroup" class="form-card" (ngSubmit)="submit()">
+        <h2>Nová žiadosť</h2>
+        <mat-form-field
+          ><mat-label>Účel prístupu</mat-label
+          ><textarea
+            matInput
+            rows="5"
+            formControlName="purpose"
+            maxlength="1000"
+          ></textarea
+          ><mat-error
+            >Zadajte účel, najviac 1 000 znakov.</mat-error
+          ></mat-form-field
+        >
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="vm.busy || !!vm.createdId"
+        >
+          Vytvoriť žiadosť
+        </button>
+      </form>
+      <aside>
+        <h2>Vaše žiadosti</h2>
+        @if (!vm.items?.length) {
+          <sl-state
+            title="Zatiaľ žiadne žiadosti"
+            message="Vaše podané žiadosti sa zobrazia tu."
+          ></sl-state>
+        }
+        @for (item of vm.items; track item) {
+          <mat-card appearance="outlined" class="list-card"
+            ><mat-card-content
+              ><span class="badge" [attr.data-status]="item.status">{{
+                labels[item.status]
+              }}</span>
+              <h3>{{ item.purpose }}</h3>
+              @if (item.reason) {
+                <p>Dôvod: {{ item.reason }}</p>
+              }
+              <ul>
+                @for (change of item.history; track change) {
+                  <li>
+                    {{ change.at | instant }} · {{ labels[change.status] }}
+                  </li>
+                }
+              </ul></mat-card-content
+            ></mat-card
+          >
+        }
+      </aside>
+    </div>
+    @if (vm.error || vm.loadError) {
       <sl-state
-        *ngIf="!vm.items?.length"
-        title="Zatiaľ žiadne žiadosti"
-        message="Vaše podané žiadosti sa zobrazia tu."
-      ></sl-state
-      ><mat-card
-        appearance="outlined"
-        *ngFor="let item of vm.items"
-        class="list-card"
-        ><mat-card-content
-          ><span class="badge" [attr.data-status]="item.status">{{
-            labels[item.status]
-          }}</span>
-          <h3>{{ item.purpose }}</h3>
-          <p *ngIf="item.reason">Dôvod: {{ item.reason }}</p>
-          <ul>
-            <li *ngFor="let change of item.history">
-              {{ change.at | instant }} · {{ labels[change.status] }}
-            </li>
-          </ul></mat-card-content
-        ></mat-card
-      >
-    </aside>
-  </div>
-  <sl-state
-    *ngIf="vm.error || vm.loadError"
-    title="Žiadosť sa nepodarilo spracovať"
-    [message]="vm.error || vm.loadError || ''"
-    [error]="true"
-  ></sl-state>
-  <p class="notice" role="status" *ngIf="vm.notice">{{ vm.notice }}</p>
-</section>
+        title="Žiadosť sa nepodarilo spracovať"
+        [message]="vm.error || vm.loadError || ''"
+        [error]="true"
+      ></sl-state>
+    }
+    @if (vm.notice) {
+      <p class="notice" role="status">{{ vm.notice }}</p>
+    }
+  </section>
+}

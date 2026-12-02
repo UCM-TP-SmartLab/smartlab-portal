@@ -77,7 +77,7 @@ export class ReservationListComponent {
       })
       .afterClosed()
       .pipe(
-        filter((confirmed: boolean) => confirmed === true),
+        filter((confirmed: boolean) => confirmed),
         tap(() => this.store.dispatch(W.cancelBooking({ id }))),
       );
   }

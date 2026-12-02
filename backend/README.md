@@ -29,9 +29,9 @@ vstupu a uloží jeho hash. Použite 12 až 72 bajtov.
     php backend/bin/create-admin.php admin@example.com Meno Priezvisko
     npm run start:backend
 
-Pre ďalšie účty pridajte osobu a aktívny účet do tabuliek people a accounts.
+Pre ďalšie účty pridajte osobu a aktívny účet do tabuliek `osoba` a `prihlasovacie_ucty`.
 Použite hash vytvorený PHP cez password_hash. Rolu nastavte cez administráciu
-alebo pri založení účtu cez account_roles.
+alebo pri založení účtu cez `roly_uctov`.
 
 V druhom termináli spustite npm start. Angular proxy odovzdáva požiadavky na
 /api backendu na 127.0.0.1:8000. V produkcii doručujte Angular a API na

@@ -8,31 +8,41 @@
   Oznámenia
 </button>
 <section id="portal-notifications" [hidden]="!open" aria-label="Oznámenia">
-  <ng-container
-    *ngIf="{
+  @if (
+    {
       items: items$ | async,
       busy: busy$ | async,
       error: error$ | async,
-    } as view"
-  >
-    <p *ngIf="view.error" role="alert">{{ view.error }}</p>
-    <p *ngIf="view.busy" role="status">Načítavanie oznámení…</p>
-    <p *ngIf="!view.busy && !view.error && !view.items?.length">
-      Žiadne oznámenia.
-    </p>
-    <ul *ngIf="view.items?.length">
-      <li *ngFor="let item of view.items">
-        <p>{{ item.message }} · {{ item.createdAt | instant }}</p>
-        <button
-          *ngIf="!item.readAt"
-          mat-button
-          type="button"
-          [disabled]="view.busy"
-          (click)="read(item.id)"
-        >
-          Označiť ako prečítané
-        </button>
-      </li>
-    </ul>
-  </ng-container>
+    };
+    as view
+  ) {
+    @if (view.error) {
+      <p role="alert">{{ view.error }}</p>
+    }
+    @if (view.busy) {
+      <p role="status">Načítavanie oznámení…</p>
+    }
+    @if (!view.busy && !view.error && !view.items?.length) {
+      <p>Žiadne oznámenia.</p>
+    }
+    @if (view.items?.length) {
+      <ul>
+        @for (item of view.items; track item) {
+          <li>
+            <p>{{ item.message }} · {{ item.createdAt | instant }}</p>
+            @if (!item.readAt) {
+              <button
+                mat-button
+                type="button"
+                [disabled]="view.busy"
+                (click)="read(item.id)"
+              >
+                Označiť ako prečítané
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
 </section>

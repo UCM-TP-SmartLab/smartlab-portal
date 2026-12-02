@@ -7,9 +7,10 @@ use PDO;
 
 final class ResourceRepository
 {
-    private const CATALOG = 'SELECT id, kind, name, description, capacity, quantity,
-        (SELECT filename FROM resource_images WHERE resource_id = resources.id ORDER BY id DESC LIMIT 1) AS filename
-        FROM resources WHERE kind = :kind AND archived_at IS NULL';
+    private const string CATALOG = 'SELECT id, typ AS kind, nazov AS name, popis AS description,
+        kapacita AS capacity, celkove_mnozstvo AS quantity,
+        (SELECT nazov_suboru FROM obrazky_zdrojov WHERE zdroj_id = zdroj.id ORDER BY id DESC LIMIT 1) AS filename
+        FROM zdroj WHERE typ = :kind AND datum_archivacie IS NULL';
 
     public function __construct(private readonly PDO $db)
     {
@@ -17,7 +18,7 @@ final class ResourceRepository
 
     public function list(string $kind): array
     {
-        $query = $this->db->prepare(self::CATALOG . ' ORDER BY name, id');
+        $query = $this->db->prepare(self::CATALOG . ' ORDER BY nazov, id');
         $query->execute(['kind' => $kind]);
 
         return array_map(self::resource(...), $query->fetchAll());
@@ -35,9 +36,10 @@ final class ResourceRepository
     public function occupied(string $id, string $from, string $to): array
     {
         $query = $this->db->prepare(
-            "SELECT id, starts_at, ends_at, status FROM reservations
-             WHERE resource_id = ? AND starts_at < ? AND ends_at > ?
-             AND status IN ('pending', 'approved') ORDER BY starts_at, id"
+            "SELECT id, datum_cas_zaciatku AS starts_at, datum_cas_konca AS ends_at, stav AS status
+             FROM rezervacia
+             WHERE zdroj_id = ? AND datum_cas_zaciatku < ? AND datum_cas_konca > ?
+             AND stav IN ('pending', 'approved') ORDER BY datum_cas_zaciatku, id"
         );
         $query->execute([$id, $to, $from]);
         return $query->fetchAll();

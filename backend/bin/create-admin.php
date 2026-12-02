@@ -21,12 +21,12 @@ if (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, 
 try {
     $db = Database::fromEnvironment();
     $db->beginTransaction();
-    $person = $db->prepare('INSERT INTO people (email, first_name, last_name) VALUES (?, ?, ?)');
+    $person = $db->prepare('INSERT INTO osoba (email, meno, priezvisko) VALUES (?, ?, ?)');
     $person->execute([$argv[1], trim($argv[2]), trim($argv[3])]);
     $id = $db->lastInsertId();
-    $account = $db->prepare('INSERT INTO accounts (person_id, password_hash) VALUES (?, ?)');
+    $account = $db->prepare('INSERT INTO prihlasovacie_ucty (osoba_id, hash_hesla) VALUES (?, ?)');
     $account->execute([$id, password_hash($password, PASSWORD_DEFAULT)]);
-    $role = $db->prepare("INSERT INTO account_roles (person_id, role) VALUES (?, 'admin')");
+    $role = $db->prepare("INSERT INTO roly_uctov (osoba_id, rola) VALUES (?, 'admin')");
     $role->execute([$id]);
     $db->commit();
     echo "Administrátorský účet bol vytvorený.\n";

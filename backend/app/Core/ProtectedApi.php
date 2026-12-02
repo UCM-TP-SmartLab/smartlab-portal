@@ -6,6 +6,7 @@ namespace App\Core;
 use App\Controllers\AuthController;
 use App\Repositories\AccountRepository;
 use RuntimeException;
+use Throwable;
 
 final class ProtectedApi
 {
@@ -35,6 +36,9 @@ final class ProtectedApi
             Response::error($error->errorCode, $error->getMessage(), $error->status);
         } catch (RuntimeException) {
             Response::error('SERVICE_UNAVAILABLE', 'Operácia je dočasne nedostupná.', 503);
+        } catch (Throwable $error) {
+            error_log($error->getMessage());
+            Response::error('INTERNAL_ERROR', 'Operáciu sa nepodarilo dokončiť.', 500);
         }
     }
 

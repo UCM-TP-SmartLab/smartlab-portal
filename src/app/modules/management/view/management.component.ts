@@ -152,7 +152,7 @@ export class ManagementComponent {
       })
       .afterClosed()
       .pipe(
-        filter((confirmed: boolean) => confirmed === true),
+        filter((confirmed: boolean) => confirmed),
         tap(() => this.store.dispatch(W.makeDecision({ decision }))),
       );
   }

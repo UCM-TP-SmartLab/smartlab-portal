@@ -7,12 +7,13 @@ use App\Core\ApiProblem;
 use App\Core\ProtectedApi;
 use DateTimeImmutable;
 use DateTimeZone;
+use DateMalformedStringException;
 use PDO;
 use Throwable;
 
-final class RequestService
+final readonly class RequestService
 {
-    public function __construct(private readonly PDO $db, private readonly bool $reservation)
+    public function __construct(private PDO $db, private bool $reservation)
     {
     }
 
@@ -21,18 +22,20 @@ final class RequestService
         $table = $this->table();
         $sql = "SELECT * FROM $table";
         if ($owner !== null) {
-            $sql .= ' WHERE owner_id = ?';
+            $sql .= ' WHERE ziadatel_osoba_id = ?';
         }
-        $query = $this->db->prepare($sql . ' ORDER BY created_at DESC, id DESC');
+        $query = $this->db->prepare($sql . ' ORDER BY datum_vytvorenia DESC, id DESC');
         $query->execute($owner === null ? [] : [$owner]);
         return array_map($this->serialize(...), $query->fetchAll());
     }
 
+    /** @throws DateMalformedStringException */
     public function detail(string $id, ?string $owner): array
     {
         return $this->serialize($this->read($id, $owner));
     }
 
+    /** @throws Throwable */
     public function create(array $data, string $owner): array
     {
         $purpose = ProtectedApi::text($data['purpose'] ?? null, 1000);
@@ -51,21 +54,22 @@ final class RequestService
         }
     }
 
+    /** @throws Throwable */
     public function transition(string $id, string $actor, string $status, ?string $reason, bool $ownerOnly): array
     {
         $this->db->beginTransaction();
         try {
             $record = $this->read($id, $ownerOnly ? $actor : null, true);
             $allowed = $ownerOnly ? ['pending', 'approved'] : ['pending'];
-            if (!in_array($record['status'], $allowed, true)) {
+            if (!in_array($record['stav'], $allowed, true)) {
                 throw new ApiProblem('STATUS_CONFLICT', 'Stav záznamu sa už zmenil.', 409);
             }
             $table = $this->table();
-            $update = $this->db->prepare("UPDATE $table SET status = ? WHERE id = ?");
+            $update = $this->db->prepare("UPDATE $table SET stav = ? WHERE id = ?");
             $update->execute([$status, $id]);
             $this->history($id, $actor, $status, $reason);
             if (!$ownerOnly) {
-                $this->notify($record['owner_id'], $id, $status);
+                $this->notify($record['ziadatel_osoba_id'], $id, $status);
             }
             $item = $this->detail($id, null);
             $this->db->commit();
@@ -78,7 +82,7 @@ final class RequestService
 
     private function insertAccess(string $owner, string $purpose): string
     {
-        $insert = $this->db->prepare('INSERT INTO access_requests (owner_id, purpose) VALUES (?, ?)');
+        $insert = $this->db->prepare('INSERT INTO ziadosti_o_pristup (ziadatel_osoba_id, ucel) VALUES (?, ?)');
         $insert->execute([$owner, $purpose]);
         return $this->db->lastInsertId();
     }
@@ -101,37 +105,38 @@ final class RequestService
         ) {
             throw new ApiProblem('INVALID_RESERVATION', 'Skontrolujte dátum, čas a počet kusov.', 400);
         }
-        $query = $this->db->prepare('SELECT kind, quantity, opening_hours
-            FROM resources WHERE id = ? AND kind = ? AND archived_at IS NULL FOR UPDATE');
+        $query = $this->db->prepare('SELECT celkove_mnozstvo, otvaracie_hodiny
+            FROM zdroj WHERE id = ? AND typ = ? AND datum_archivacie IS NULL FOR UPDATE');
         $query->execute([$id, $kind]);
         $row = $query->fetch();
         if (!$row) {
             throw new ApiProblem('RESOURCE_NOT_FOUND', 'Zdroj sa nenašiel.', 404);
         }
-        $capacity = $equipment ? (int) $row['quantity'] : 1;
-        if ($quantity > $capacity || !self::withinHours($row['opening_hours'], $start, $end)) {
+        $capacity = $equipment ? (int) $row['celkove_mnozstvo'] : 1;
+        if ($quantity > $capacity || !self::withinHours($row['otvaracie_hodiny'], $start, $end)) {
             throw new ApiProblem('INVALID_RESERVATION', 'Skontrolujte otváracie hodiny a počet kusov.', 400);
         }
         $begin = $from->format('Y-m-d H:i:s');
         $finish = $to->format('Y-m-d H:i:s');
         $this->assertCapacity($id, $begin, $finish, $capacity - $quantity);
-        $insert = $this->db->prepare('INSERT INTO reservations
-            (resource_id, owner_id, starts_at, ends_at, quantity, purpose) VALUES (?, ?, ?, ?, ?, ?)');
+        $insert = $this->db->prepare('INSERT INTO rezervacia
+            (zdroj_id, ziadatel_osoba_id, datum_cas_zaciatku, datum_cas_konca, rezervovane_mnozstvo, ucel)
+            VALUES (?, ?, ?, ?, ?, ?)');
         $insert->execute([$id, $owner, $begin, $finish, $quantity, $purpose]);
         return $this->db->lastInsertId();
     }
 
     private function assertCapacity(string $id, string $from, string $to, int $remaining): void
     {
-        $query = $this->db->prepare("SELECT starts_at, ends_at, quantity FROM reservations
-             WHERE resource_id = ? AND starts_at < ? AND ends_at > ? AND status IN ('pending', 'approved')");
+        $query = $this->db->prepare("SELECT datum_cas_zaciatku, datum_cas_konca, rezervovane_mnozstvo FROM rezervacia
+             WHERE zdroj_id = ? AND datum_cas_zaciatku < ? AND datum_cas_konca > ? AND stav IN ('pending', 'approved')");
         $query->execute([$id, $to, $from]);
         $changes = [];
         foreach ($query as $row) {
-            $start = max($from, $row['starts_at']);
-            $end = min($to, $row['ends_at']);
-            $changes[$start] = ($changes[$start] ?? 0) + (int) $row['quantity'];
-            $changes[$end] = ($changes[$end] ?? 0) - (int) $row['quantity'];
+            $start = max($from, $row['datum_cas_zaciatku']);
+            $end = min($to, $row['datum_cas_konca']);
+            $changes[$start] = ($changes[$start] ?? 0) + (int) $row['rezervovane_mnozstvo'];
+            $changes[$end] = ($changes[$end] ?? 0) - (int) $row['rezervovane_mnozstvo'];
         }
         ksort($changes);
         $used = 0;
@@ -189,7 +194,7 @@ final class RequestService
         $sql = "SELECT * FROM $table WHERE id = ?";
         $params = [ProtectedApi::id($id)];
         if ($owner !== null) {
-            $sql .= ' AND owner_id = ?';
+            $sql .= ' AND ziadatel_osoba_id = ?';
             $params[] = $owner;
         }
         $query = $this->db->prepare($sql . ($lock ? ' FOR UPDATE' : ''));
@@ -203,34 +208,37 @@ final class RequestService
 
     private function history(string $id, string $actor, string $status, ?string $reason): void
     {
-        [$table, $key] = $this->historyTable();
-        $query = $this->db->prepare("INSERT INTO $table ($key, actor_id, status, reason) VALUES (?, ?, ?, ?)");
+        $query = $this->db->prepare($this->reservation
+            ? 'INSERT INTO historia_rezervacii (rezervacia_id, rozhodujuca_osoba_id, stav, dovod) VALUES (?, ?, ?, ?)'
+            : 'INSERT INTO historia_ziadosti_o_pristup (ziadost_o_pristup_id, rozhodujuca_osoba_id, stav, dovod) VALUES (?, ?, ?, ?)');
         $query->execute([$id, $actor, $status, $reason]);
     }
 
     private function notify(string|int $owner, string $id, string $status): void
     {
-        $column = $this->reservation ? 'reservation_id' : 'access_request_id';
         $message = $status === 'approved' ? 'Vaša žiadosť bola schválená.' : 'Vaša žiadosť bola zamietnutá.';
-        $query = $this->db->prepare("INSERT INTO notifications (owner_id, $column, message) VALUES (?, ?, ?)");
+        $query = $this->db->prepare($this->reservation
+            ? 'INSERT INTO notifikacie (ziadatel_osoba_id, rezervacia_id, sprava) VALUES (?, ?, ?)'
+            : 'INSERT INTO notifikacie (ziadatel_osoba_id, ziadost_o_pristup_id, sprava) VALUES (?, ?, ?)');
         $query->execute([$owner, $id, $message]);
     }
 
+    /** @throws DateMalformedStringException */
     private function serialize(array $row): array
     {
         [$table, $key] = $this->historyTable();
-        $history = $this->db->prepare("SELECT status, reason, occurred_at FROM $table WHERE $key = ? ORDER BY id");
+        $history = $this->db->prepare("SELECT stav, dovod, datum_rozhodnutia FROM $table WHERE $key = ? ORDER BY id");
         $history->execute([$row['id']]);
         $utc = new DateTimeZone('UTC');
         $item = [
             'id' => (string) $row['id'],
-            'ownerId' => (string) $row['owner_id'],
-            'purpose' => $row['purpose'],
-            'status' => $row['status'],
+            'ownerId' => (string) $row['ziadatel_osoba_id'],
+            'purpose' => $row['ucel'],
+            'status' => $row['stav'],
             'history' => array_map(static fn (array $event): array => array_filter([
-                'status' => $event['status'],
-                'at' => (new DateTimeImmutable($event['occurred_at'], $utc))->format(DATE_ATOM),
-                'reason' => $event['reason'],
+                'status' => $event['stav'],
+                'at' => (new DateTimeImmutable($event['datum_rozhodnutia'], $utc))->format(DATE_ATOM),
+                'reason' => $event['dovod'],
             ], static fn ($value) => $value !== null), $history->fetchAll()),
         ];
         $last = end($item['history']);
@@ -240,32 +248,32 @@ final class RequestService
         if (!$this->reservation) {
             return $item;
         }
-        $query = $this->db->prepare('SELECT kind FROM resources WHERE id = ?');
-        $query->execute([$row['resource_id']]);
+        $query = $this->db->prepare('SELECT typ FROM zdroj WHERE id = ?');
+        $query->execute([$row['zdroj_id']]);
         $kind = $query->fetchColumn();
-        $from = new DateTimeImmutable($row['starts_at'], $utc);
-        $to = new DateTimeImmutable($row['ends_at'], $utc);
+        $from = new DateTimeImmutable($row['datum_cas_zaciatku'], $utc);
+        $to = new DateTimeImmutable($row['datum_cas_konca'], $utc);
         $local = new DateTimeZone('Europe/Bratislava');
         return $item + [
-            'resourceId' => ($kind === 'equipment' ? 'equipment-' : '') . $row['resource_id'],
+            'resourceId' => ($kind === 'equipment' ? 'equipment-' : '') . $row['zdroj_id'],
             'startUtc' => $from->format(DATE_ATOM),
             'endUtc' => $to->format(DATE_ATOM),
             'date' => $from->setTimezone($local)->format('Y-m-d'),
             'start' => $from->setTimezone($local)->format('H:i'),
             'end' => $to->setTimezone($local)->format('H:i'),
-            'quantity' => (int) $row['quantity'],
+            'quantity' => (int) $row['rezervovane_mnozstvo'],
         ];
     }
 
     private function table(): string
     {
-        return $this->reservation ? 'reservations' : 'access_requests';
+        return $this->reservation ? 'rezervacia' : 'ziadosti_o_pristup';
     }
 
     private function historyTable(): array
     {
         return $this->reservation
-            ? ['reservation_history', 'reservation_id']
-            : ['access_request_history', 'access_request_id'];
+            ? ['historia_rezervacii', 'rezervacia_id']
+            : ['historia_ziadosti_o_pristup', 'ziadost_o_pristup_id'];
     }
 }

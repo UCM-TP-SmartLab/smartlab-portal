@@ -11,8 +11,8 @@ use RuntimeException;
 
 final class PublicContentController
 {
-    private const KINDS = ['news', 'projects', 'events', 'partners', 'student-opportunities'];
-    private const PAGE_SIZE = 50;
+    private const array KINDS = ['news', 'projects', 'events', 'partners', 'student-opportunities'];
+    private const int PAGE_SIZE = 50;
 
     public static function register(Router $router): void
     {
@@ -35,8 +35,9 @@ final class PublicContentController
 
         try {
             $db = Database::fromEnvironment();
-            $select = 'SELECT id, slug, title, summary, body, metadata FROM public_content
-                       WHERE kind = :kind AND published_at <= UTC_TIMESTAMP()';
+            $select = 'SELECT id, slug, titulok AS title, zhrnutie AS summary,
+                       text_obsahu AS body, metaudaje AS metadata FROM verejny_obsah
+                       WHERE typ = :kind AND datum_zverejnenia <= UTC_TIMESTAMP()';
             if ($slug !== null) {
                 $query = $db->prepare($select . ' AND slug = :slug');
                 $query->execute(['kind' => $kind, 'slug' => $slug]);
@@ -48,7 +49,7 @@ final class PublicContentController
                 Response::json(['data' => self::entry($row)]);
                 return;
             }
-            $query = $db->prepare($select . ' ORDER BY published_at DESC, id DESC LIMIT :size OFFSET :offset');
+            $query = $db->prepare($select . ' ORDER BY datum_zverejnenia DESC, id DESC LIMIT :size OFFSET :offset');
             $query->bindValue(':kind', $kind);
             $query->bindValue(':size', self::PAGE_SIZE + 1, PDO::PARAM_INT);
             $query->bindValue(':offset', ($page - 1) * self::PAGE_SIZE, PDO::PARAM_INT);

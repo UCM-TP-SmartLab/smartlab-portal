@@ -1,13 +1,15 @@
-<ng-container
-  *ngIf="{
+@if (
+  {
     resources: resources$ | async,
     intervals: intervals$ | async,
     known: known$ | async,
     loading: loading$ | async,
     error: error$ | async,
     route: routeChanges$ | async,
-  } as vm"
-  ><section class="page-heading">
+  };
+  as vm
+) {
+  <section class="page-heading">
     <div class="wrap">
       <p class="eyebrow">NAPLÁNUJTE SI TVORENIE</p>
       <h1>Obsadenosť</h1>
@@ -24,10 +26,11 @@
         ><mat-select
           [value]="resourceId"
           (selectionChange)="changeResource($event.value)"
-          ><mat-option *ngFor="let r of vm.resources" [value]="r.id">{{
-            r.name
-          }}</mat-option></mat-select
-        ></mat-form-field
+        >
+          @for (r of vm.resources; track r) {
+            <mat-option [value]="r.id">{{ r.name }}</mat-option>
+          }
+        </mat-select></mat-form-field
       ><mat-form-field
         ><mat-label>Dátum</mat-label
         ><input
@@ -58,48 +61,56 @@
         dostupnosť</span
       >
     </div>
-    <mat-progress-spinner
-      *ngIf="vm.loading"
-      mode="indeterminate"
-      diameter="32"
-      aria-label="Načítavanie obsadenosti"
-    ></mat-progress-spinner
-    ><sl-state
-      *ngIf="vm.error"
-      title="Obsadenosť nie je dostupná"
-      [message]="vm.error"
-    ></sl-state
-    ><sl-state
-      *ngIf="!vm.error && !resourceId"
-      title="Vyberte zdroj"
-      message="Na zobrazenie intervalov vyberte miestnosť alebo vybavenie."
-    ></sl-state
-    ><ng-container *ngIf="vm.known && resourceId && !vm.loading"
-      ><p class="notice" *ngIf="config.demo">
-        Lokálna demo obsadenosť. Nepotvrdzuje skutočnú dostupnosť ani nebráni
-        reálnym kolíziám.
-      </p>
-      <div class="interval" *ngFor="let slot of vm.intervals">
-        <span class="badge" [attr.data-status]="slot.status">{{
-          labels[slot.status]
-        }}</span
-        ><span>{{ slot.start | instant }} – {{ slot.end | instant }}</span>
-      </div>
+    @if (vm.loading) {
+      <mat-progress-spinner
+        mode="indeterminate"
+        diameter="32"
+        aria-label="Načítavanie obsadenosti"
+      ></mat-progress-spinner>
+    }
+    @if (vm.error) {
       <sl-state
-        *ngIf="!vm.intervals?.length"
-        title="Žiadne rezervácie v tomto dni"
-        message="Pre tento zdroj nie sú evidované blokované intervaly."
-      ></sl-state
-      ><a
+        title="Obsadenosť nie je dostupná"
+        [message]="vm.error"
+      ></sl-state>
+    }
+    @if (!vm.error && !resourceId) {
+      <sl-state
+        title="Vyberte zdroj"
+        message="Na zobrazenie intervalov vyberte miestnosť alebo vybavenie."
+      ></sl-state>
+    }
+    @if (vm.known && resourceId && !vm.loading) {
+      @if (config.demo) {
+        <p class="notice">
+          Lokálna demo obsadenosť. Nepotvrdzuje skutočnú dostupnosť ani nebráni
+          reálnym kolíziám.
+        </p>
+      }
+      @for (slot of vm.intervals; track slot) {
+        <div class="interval">
+          <span class="badge" [attr.data-status]="slot.status">{{
+            labels[slot.status]
+          }}</span
+          ><span>{{ slot.start | instant }} – {{ slot.end | instant }}</span>
+        </div>
+      }
+      @if (!vm.intervals?.length) {
+        <sl-state
+          title="Žiadne rezervácie v tomto dni"
+          message="Pre tento zdroj nie sú evidované blokované intervaly."
+        ></sl-state>
+      }
+      <a
         mat-flat-button
         routerLink="/rezervacie/nova"
         [queryParams]="{ resource: resourceId, date: date }"
         >Vybrať čas rezervácie ↗</a
-      ></ng-container
-    >
+      >
+    }
     <p class="muted">
       Verejné podujatia nájdete v
       <a routerLink="/podujatia">kalendári podujatí</a>.
     </p>
-  </section></ng-container
->
+  </section>
+}

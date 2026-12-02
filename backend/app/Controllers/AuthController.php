@@ -8,7 +8,7 @@ use App\Core\Response;
 use App\Core\Router;
 use App\Core\Session;
 use App\Repositories\AccountRepository;
-use RuntimeException;
+use Throwable;
 
 final class AuthController
 {
@@ -46,7 +46,8 @@ final class AuthController
                 return;
             }
             self::respond($identity, Session::authenticate($identity['id']));
-        } catch (RuntimeException) {
+        } catch (Throwable $error) {
+            error_log($error->getMessage());
             self::unavailable();
         }
     }
@@ -58,7 +59,8 @@ final class AuthController
             $id = isset($_COOKIE[session_name()]) ? Session::personId() : null;
             $identity = $id === null ? null : (new AccountRepository(Database::fromEnvironment()))->identity($id);
             self::respond($identity, $identity === null ? null : Session::token());
-        } catch (RuntimeException) {
+        } catch (Throwable $error) {
+            error_log($error->getMessage());
             self::unavailable();
         }
     }
@@ -76,7 +78,8 @@ final class AuthController
             }
             Session::destroy();
             self::respond(null, null);
-        } catch (RuntimeException) {
+        } catch (Throwable $error) {
+            error_log($error->getMessage());
             self::unavailable();
         }
     }
