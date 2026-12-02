@@ -223,3 +223,15 @@ jobs:
           expect_check rezervacia_priestoru_cas_ck "INSERT INTO rezervacia_priestoru
             (ucel, datum_cas_zaciatku, datum_cas_konca, stav, datum_vytvorenia, osoba_osoba_id)
             VALUES ('x', '2026-01-01 12:00', '2026-01-01 10:00', 'pending', NOW(), 1)"
+
+  # Pravidlo vetvy dev vyžaduje kontrolu s týmto názvom – súhrn všetkých verzií MySQL.
+  database-summary:
+    name: Databáza (import schémy)
+    needs: database
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Výsledok databázových testov
+        run: |
+          echo "Výsledok: ${{ needs.database.result }}"
+          test "${{ needs.database.result }}" = "success"
