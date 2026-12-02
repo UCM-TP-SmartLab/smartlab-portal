@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, front-end_back-end]
   pull_request:
   workflow_dispatch:
 
@@ -90,15 +90,35 @@ jobs:
           retention-days: 7
 
   backend:
-    name: Backend (PHP)
+    name: Backend (PHP a MySQL)
     runs-on: ubuntu-24.04
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: smartlab_test
+      DB_USER: smartlab_test
+      DB_PASSWORD: smartlab_test
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: smartlab_test
+          MYSQL_USER: smartlab_test
+          MYSQL_PASSWORD: smartlab_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v5
 
-      # Rovnaká verzia ako v XAMPP.
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
+          extensions: pdo_mysql
           coverage: none
 
       - name: Kontrola syntaxe PHP
@@ -117,6 +137,20 @@ jobs:
             echo "== $test"
             php "$test"
           done
+
+      - name: Import schémy a príprava testovacieho priestoru
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: |
+          export MYSQL_PWD="$DB_PASSWORD"
+          docker exec -i -e MYSQL_PWD "$MYSQL_CONTAINER" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" < database/schema.sql
+          docker exec -i -e MYSQL_PWD "$MYSQL_CONTAINER" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" <<'SQL'
+          INSERT INTO zdroj (id, typ, nazov, popis, kapacita)
+          VALUES (1, 'room', 'Testovací priestor CI', 'Testovací záznam pre kontrolu API', 12);
+          SQL
+
+      - name: Integračné testy na MySQL
+        run: php backend/tests/integration.php
 
       - name: Spustenie API a kontrola trás
         run: |
@@ -150,33 +184,3 @@ jobs:
       - name: Log PHP servera
         if: always()
         run: cat php-server.log || true
-
-  database:
-    name: Databáza (import schémy)
-    runs-on: ubuntu-24.04
-    services:
-      # Rovnaká verzia ako v XAMPP.
-      mariadb:
-        image: mariadb:10.4
-        env:
-          MARIADB_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -proot"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Import database/mysql/schema.sql
-        run: |
-          if [ ! -f database/mysql/schema.sql ]; then
-            echo "::notice::Súbor database/mysql/schema.sql zatiaľ neexistuje, kontrola sa preskočila."
-            exit 0
-          fi
-          mysql -h 127.0.0.1 -u root -proot -e "CREATE DATABASE smartlab CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-          mysql -h 127.0.0.1 -u root -proot smartlab < database/mysql/schema.sql
-          echo "Vytvorené tabuľky:"
-          mysql -h 127.0.0.1 -u root -proot smartlab -e "SHOW TABLES"
