@@ -1,5 +1,9 @@
 -- SmartLab portál – schéma databázy (MySQL)
 -- Prepis exportu z Oracle SQL Developer Data Modeler (database/oracle/SmartLab22112026.sql).
+--
+-- Štruktúra skriptu:
+--   1. Základný model – priamy prepis Oracle exportu z Data Modelera (tabuľky a cudzie kľúče).
+--   2. Dodatočná logika – úpravy a obmedzenia doplnené priamo pre MySQL (koniec skriptu).
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
@@ -196,3 +200,45 @@ ALTER TABLE polozka_rezervacie_vybavenia
 ALTER TABLE polozka_rezervacie_vybavenia
     ADD CONSTRAINT polozka_rezervacie_vybavenia_vybavenie_fk FOREIGN KEY (vybavenie_vybavenie_id)
     REFERENCES vybavenie (vybavenie_id);
+
+-- =====================================================================
+-- Dodatočná logika (nad rámec Oracle exportu)
+-- =====================================================================
+
+-- Data Modeler do položiek rezervácií skopíroval stĺpce osoba_id / osoba_id2
+-- z nadradených tabuliek. V logickom modeli nie sú, nemajú cudzí kľúč a osobu
+-- aj správcu už nesie samotná rezervácia, resp. priestor či vybavenie.
+ALTER TABLE polozka_rezervacie_priestoru
+    DROP COLUMN osoba_id,
+    DROP COLUMN osoba_id2;
+
+ALTER TABLE polozka_rezervacie_vybavenia
+    DROP COLUMN osoba_id;
+
+-- Kontroly hodnôt
+
+ALTER TABLE priestor
+    ADD CONSTRAINT priestor_kapacita_ck CHECK (kapacita > 0);
+
+ALTER TABLE vybavenie
+    ADD CONSTRAINT vybavenie_mnozstvo_ck CHECK (celkove_mnozstvo >= 0
+        AND dostupne_mnozstvo BETWEEN 0 AND celkove_mnozstvo);
+
+-- Hodnoty stavu zodpovedajú UiRequestStatus vo frontende. CAST na BINARY zaručí
+-- presné porovnanie (kolácia *_ci by prijala aj 'Pending' či 'pending ').
+ALTER TABLE rezervacia_priestoru
+    ADD CONSTRAINT rezervacia_priestoru_cas_ck CHECK (datum_cas_konca > datum_cas_zaciatku),
+    ADD CONSTRAINT rezervacia_priestoru_stav_ck
+        CHECK (CAST(stav AS BINARY) IN ('pending', 'approved', 'rejected', 'cancelled'));
+
+ALTER TABLE rezervacia_vybavenia
+    ADD CONSTRAINT rezervacia_vybavenia_cas_ck CHECK (datum_cas_konca > datum_cas_zaciatku),
+    ADD CONSTRAINT rezervacia_vybavenia_stav_ck
+        CHECK (CAST(stav AS BINARY) IN ('pending', 'approved', 'rejected', 'cancelled'));
+
+ALTER TABLE polozka_rezervacie_priestoru
+    ADD CONSTRAINT polozka_rez_p_poradie_ck CHECK (poradie > 0);
+
+ALTER TABLE polozka_rezervacie_vybavenia
+    ADD CONSTRAINT polozka_rez_v_poradie_ck CHECK (poradie > 0),
+    ADD CONSTRAINT polozka_rez_v_mnozstvo_ck CHECK (rezervovane_mnozstvo > 0);
