@@ -170,13 +170,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Import database/schema.sql
+      - name: Import database/mysql/schema.sql
         run: |
-          if [ ! -f database/schema.sql ]; then
-            echo "::notice::Súbor database/schema.sql zatiaľ neexistuje, kontrola sa preskočila."
+          if [ ! -f database/mysql/schema.sql ]; then
+            echo "::notice::Súbor database/mysql/schema.sql zatiaľ neexistuje, kontrola sa preskočila."
             exit 0
           fi
           mysql -h 127.0.0.1 -u root -proot -e "CREATE DATABASE smartlab CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-          mysql -h 127.0.0.1 -u root -proot smartlab < database/schema.sql
+          mysql -h 127.0.0.1 -u root -proot smartlab < database/mysql/schema.sql
           echo "Vytvorené tabuľky:"
           mysql -h 127.0.0.1 -u root -proot smartlab -e "SHOW TABLES"
