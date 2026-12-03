@@ -10,6 +10,11 @@ use RuntimeException;
 
 final class Database
 {
+    public static function fromEnvironment(): PDO
+    {
+        // TODO: Doplniť načítanie konfigurácie pripojenia z prostredia.
+    }
+
     public static function connect(
         string $host,
         string $dbname,

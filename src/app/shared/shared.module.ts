@@ -1,5 +1,5 @@
 import { NgModule } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { CommonModule, NgOptimizedImage } from "@angular/common";
 import { RouterModule } from "@angular/router";
 import { ReactiveFormsModule } from "@angular/forms";
 import { MatButtonModule } from "@angular/material/button";
@@ -16,6 +16,7 @@ import { InstantPipe } from "./pipes/instant.pipe";
 import { ContentViewComponent } from "./content/content-view.component";
 const modules = [
   CommonModule,
+  NgOptimizedImage,
   RouterModule,
   ReactiveFormsModule,
   MatButtonModule,

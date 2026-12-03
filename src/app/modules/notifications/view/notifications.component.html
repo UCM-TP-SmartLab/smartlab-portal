@@ -1,0 +1,48 @@
+<button
+  mat-button
+  type="button"
+  [attr.aria-expanded]="open"
+  aria-controls="portal-notifications"
+  (click)="toggle()"
+>
+  Oznámenia
+</button>
+<section id="portal-notifications" [hidden]="!open" aria-label="Oznámenia">
+  @if (
+    {
+      items: items$ | async,
+      busy: busy$ | async,
+      error: error$ | async,
+    };
+    as view
+  ) {
+    @if (view.error) {
+      <p role="alert">{{ view.error }}</p>
+    }
+    @if (view.busy) {
+      <p role="status">Načítavanie oznámení…</p>
+    }
+    @if (!view.busy && !view.error && !view.items?.length) {
+      <p>Žiadne oznámenia.</p>
+    }
+    @if (view.items?.length) {
+      <ul>
+        @for (item of view.items; track item) {
+          <li>
+            <p>{{ item.message }} · {{ item.createdAt | instant }}</p>
+            @if (!item.readAt) {
+              <button
+                mat-button
+                type="button"
+                [disabled]="view.busy"
+                (click)="read(item.id)"
+              >
+                Označiť ako prečítané
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

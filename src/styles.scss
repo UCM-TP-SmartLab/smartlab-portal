@@ -203,7 +203,7 @@ nav a:hover {
   padding-block: 7px;
   white-space: nowrap;
 }
-.site-header nav a.active {
+.site-header nav a[aria-current="page"] {
   color: var(--brand);
   border-bottom: 2px solid var(--brand);
 }
@@ -575,6 +575,12 @@ nav a:hover {
   font-size: 13px;
   margin: 0;
 }
+.resource-photo {
+  position: relative;
+}
+.resource-photo img {
+  object-fit: contain;
+}
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -849,7 +855,7 @@ mat-form-field {
     gap: 0;
     padding-block: 10px;
   }
-  .site-header nav.is-open {
+  .site-header .menu-toggle[aria-expanded="true"] + nav {
     display: flex;
   }
   .site-header nav a {

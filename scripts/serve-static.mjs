@@ -13,7 +13,8 @@ const mime = {
   ".txt": "text/plain",
   ".xml": "application/xml",
 };
-createServer((req, res) => {
+/** @type {import("node:http").RequestListener} */
+const serve = (req, res) => {
   try {
     const pathname = decodeURIComponent(
       new URL(req.url || "/", "http://localhost").pathname,
@@ -27,15 +28,18 @@ createServer((req, res) => {
       file = resolve(file, "index.html");
     const asset = !!extname(pathname);
     const exists = existsSync(file);
-    const protectedRoute =
-      /^\/(administracia|rezervacie|ziadosti-o-pristup)(\/|$)/.test(pathname);
+    const clientRoute =
+      /^\/(administracia|rezervacie|ziadosti-o-pristup)(\/|$)/.test(pathname) ||
+      /^\/(aktuality|projekty|podujatia|partneri|prilezitosti-pre-studentov|priestory-a-vybavenie)\/[^/]+\/?$/.test(
+        pathname,
+      );
     if (!exists)
       file = resolve(
         root,
-        !asset && protectedRoute ? "index.csr.html" : "404.html",
+        !asset && clientRoute ? "index.csr.html" : "404.html",
       );
     if (!existsSync(file)) file = resolve(root, "404.html");
-    res.writeHead(exists ? 200 : 404, {
+    res.writeHead(exists || (!asset && clientRoute) ? 200 : 404, {
       "Content-Type": mime[extname(file)] || "application/octet-stream",
       "Cache-Control": "no-store",
     });
@@ -43,6 +47,7 @@ createServer((req, res) => {
   } catch {
     res.writeHead(400).end();
   }
-}).listen(port, "127.0.0.1", () =>
+};
+createServer(serve).listen(port, "127.0.0.1", () =>
   console.log(`Statický náhľad http://127.0.0.1:${port}`),
 );

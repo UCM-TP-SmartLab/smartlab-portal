@@ -1,0 +1,130 @@
+@if (
+  {
+    busy: busy$ | async,
+    error: error$ | async,
+    notice: notice$ | async,
+    saved: saved$ | async,
+  };
+  as state
+) {
+  @if (state.error) {
+    <p role="alert">{{ state.error }}</p>
+  }
+  @if (state.notice) {
+    <p role="status">{{ state.notice }}</p>
+  }
+  @if (mode === "resources") {
+    <h2>{{ editing ? "Upraviť zdroj " + editingName : "Pridať zdroj" }}</h2>
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <mat-form-field appearance="outline">
+        <mat-label>Typ</mat-label>
+        <mat-select formControlName="type">
+          <mat-option value="room">Priestor</mat-option>
+          <mat-option value="equipment">Vybavenie</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Názov</mat-label>
+        <input matInput formControlName="name" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Popis</mat-label>
+        <textarea matInput formControlName="description"></textarea>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Umiestnenie</mat-label>
+        <input matInput formControlName="location" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Kapacita alebo počet kusov</mat-label>
+        <input matInput type="number" formControlName="amount" />
+      </mat-form-field>
+      <div class="actions">
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="state.busy || form.invalid"
+        >
+          Uložiť zdroj
+        </button>
+        @if (editing) {
+          <button mat-button type="button" (click)="reset()">
+            Pridať ďalší zdroj
+          </button>
+        }
+      </div>
+    </form>
+    @for (resource of resources$ | async; track resource) {
+      <mat-card appearance="outlined" class="list-card">
+        <mat-card-content>
+          <h3>{{ resource.name }}</h3>
+          <p>{{ resource.description }}</p>
+          @if (resource.archivedAt) {
+            <p>Archivovaný</p>
+          }
+          @if (!resource.archivedAt) {
+            <div class="actions">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="state.busy"
+                (click)="edit(resource)"
+              >
+                Upraviť
+              </button>
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="state.busy"
+                (click)="archive(resource.id)"
+              >
+                Archivovať
+              </button>
+              <label [for]="'image-' + resource.id">Fotografia</label>
+              <input
+                [id]="'image-' + resource.id"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                [disabled]="state.busy"
+                (change)="upload(resource.id, $event)"
+              />
+            </div>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+  }
+  @if (mode === "roles") {
+    @if (roles$ | async; as roles) {
+      @for (user of users$ | async; track user) {
+        <mat-card appearance="outlined" class="list-card">
+          <mat-card-content>
+            <h3>{{ user.name }}</h3>
+            <p>{{ user.email }}</p>
+            <mat-form-field appearance="outline">
+              <mat-label>Roly používateľa</mat-label>
+              <mat-select
+                #selection
+                multiple
+                [value]="user.roles"
+                [disabled]="state.busy"
+              >
+                @for (role of roles; track role) {
+                  <mat-option [value]="role">{{ labels[role] }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="state.busy"
+              (click)="setRoles(user.id, selection.value)"
+            >
+              Uložiť roly
+            </button>
+          </mat-card-content>
+        </mat-card>
+      }
+    }
+  }
+}

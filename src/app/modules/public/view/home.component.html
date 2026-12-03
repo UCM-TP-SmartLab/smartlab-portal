@@ -29,7 +29,8 @@
       <div class="art-cross cross-one">+</div>
       <div class="art-cross cross-two">+</div>
       <img
-        src="assets/brand/smartlab-znacka.svg"
+        ngSrc="assets/brand/smartlab-znacka.svg"
+        priority
         alt=""
         width="330"
         height="330"
@@ -58,11 +59,13 @@
     </p>
   </div>
   <div class="pillars">
-    <article *ngFor="let pillar of pillars">
-      <span class="pillar-number">{{ pillar.number }} /</span>
-      <h3>{{ pillar.title }}</h3>
-      <p>{{ pillar.text }}</p>
-    </article>
+    @for (pillar of pillars; track pillar) {
+      <article>
+        <span class="pillar-number">{{ pillar.number }} /</span>
+        <h3>{{ pillar.title }}</h3>
+        <p>{{ pillar.text }}</p>
+      </article>
+    }
   </div>
 </section>
 <section class="soft-section">
@@ -92,52 +95,61 @@
     </div>
   </div>
 </section>
-<section
-  class="wrap section"
-  *ngIf="{
+@if (
+  {
     events: upcoming$ | async,
     loading: loading$ | async,
     error: error$ | async,
-  } as vm"
->
-  <div class="section-top">
-    <div>
-      <p class="eyebrow">BUĎTE PRI TOM</p>
-      <h2>Najbližšie podujatia</h2>
+  };
+  as vm
+) {
+  <section class="wrap section">
+    <div class="section-top">
+      <div>
+        <p class="eyebrow">BUĎTE PRI TOM</p>
+        <h2>Najbližšie podujatia</h2>
+      </div>
+      <a class="text-link" routerLink="/podujatia">Všetky podujatia ↗</a>
     </div>
-    <a class="text-link" routerLink="/podujatia">Všetky podujatia ↗</a>
-  </div>
-  <mat-progress-spinner
-    *ngIf="vm.loading"
-    mode="indeterminate"
-    diameter="32"
-    aria-label="Načítavanie podujatí"
-  ></mat-progress-spinner
-  ><sl-state
-    *ngIf="vm.error"
-    title="Podujatia nie sú dostupné"
-    [message]="vm.error"
-    [error]="true"
-  ></sl-state
-  ><sl-state
-    *ngIf="!vm.loading && !vm.error && !vm.events?.length"
-    title="Nové stretnutia ešte len prídu"
-    message="Momentálne nemáme zverejnené žiadne nadchádzajúce podujatia."
-  ></sl-state>
-  <div class="card-grid">
-    <mat-card *ngFor="let event of vm.events" appearance="outlined"
-      ><mat-card-content
-        ><span *ngIf="config.demo" class="badge">DEMO</span>
-        <p class="eyebrow">{{ event.date | instant }}</p>
-        <h3>{{ event.title }}</h3>
-        <p>{{ event.summary }}</p>
-        <a class="text-link" [routerLink]="['/podujatia', event.slug]"
-          >Detail podujatia ↗</a
-        ></mat-card-content
-      ></mat-card
-    >
-  </div>
-</section>
+    @if (vm.loading) {
+      <mat-progress-spinner
+        mode="indeterminate"
+        diameter="32"
+        aria-label="Načítavanie podujatí"
+      ></mat-progress-spinner>
+    }
+    @if (vm.error) {
+      <sl-state
+        title="Podujatia nie sú dostupné"
+        [message]="vm.error"
+        [error]="true"
+      ></sl-state>
+    }
+    @if (!vm.loading && !vm.error && !vm.events?.length) {
+      <sl-state
+        title="Nové stretnutia ešte len prídu"
+        message="Momentálne nemáme zverejnené žiadne nadchádzajúce podujatia."
+      ></sl-state>
+    }
+    <div class="card-grid">
+      @for (event of vm.events; track event) {
+        <mat-card appearance="outlined"
+          ><mat-card-content>
+            @if (config.demo) {
+              <span class="badge">DEMO</span>
+            }
+            <p class="eyebrow">{{ event.date | instant }}</p>
+            <h3>{{ event.title }}</h3>
+            <p>{{ event.summary }}</p>
+            <a class="text-link" [routerLink]="['/podujatia', event.slug]"
+              >Detail podujatia ↗</a
+            ></mat-card-content
+          ></mat-card
+        >
+      }
+    </div>
+  </section>
+}
 <section class="wrap section">
   <div class="join-panel">
     <div>
