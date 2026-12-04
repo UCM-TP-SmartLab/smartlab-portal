@@ -42,4 +42,47 @@ final class AccountRepository
 
         return $account === false ? null : $account;
     }
+
+    /**
+     * Vráti všetky roly priradené konkrétnej osobe.
+     * 
+     * @return string[]
+     */
+    public function findRolesByPersonId(int $personId): array
+    {
+        $sql = "
+        SELECT 'student' AS rola
+        FROM student
+        WHERE osoba_id = :student_id
+
+        UNION ALL
+
+        SELECT 'teacher' AS rola
+        FROM vyucujuci
+        WHERE osoba_id = :teacher_id
+
+        UNION ALL
+
+        SELECT 'manager' AS rola
+        FROM spravca
+        WHERE osoba_id = :manager_id
+
+        UNION ALL
+
+        SELECT 'partner' AS rola
+        FROM partner_mesto_trnava
+        WHERE osoba_id = :partner_id
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+
+        $stmt->execute([
+            'student_id' => $personId,
+            'teacher_id' => $personId,
+            'manager_id' => $personId,
+            'partner_id' => $personId
+        ]);
+
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
 }
