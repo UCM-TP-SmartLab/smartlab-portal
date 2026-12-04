@@ -42,7 +42,7 @@ gh pr create --base dev --fill
 
 Bez `gh`: na GitHube kliknite na „Compare & pull request“ a skontrolujte, že base je `dev`. Vpravo v Reviewers vyberte niekoho z tímu.
 
-Na každom PR sa automaticky spustí CI (záložka Checks, popis v `.github/workflows/ci.yml`): lint a testy frontendu, produkčný build, W3C validácia vygenerovaného HTML a CSS, E2E testy, kontrola syntaxe a trás PHP backendu a import `database/mysql/schema.sql`. Kým niečo z toho svieti načerveno, PR neschvaľujte. Kliknutím na chybu uvidíte, čo presne zlyhalo. Väčšinu kontrol si viete spustiť aj lokálne, príkazy sú v README v časti Overenie.
+Na každom PR sa automaticky spustí CI (záložka Checks, popis v `.github/workflows/ci.yml`): lint a testy frontendu, produkčný build, W3C validácia vygenerovaného HTML a CSS, E2E testy, kontrola syntaxe a trás PHP backendu, import `database/mysql/schema.sql` s testovacími údajmi a testy kolízií rezervácií. Kým niečo z toho svieti načerveno, PR neschvaľujte. Kliknutím na chybu uvidíte, čo presne zlyhalo. Väčšinu kontrol si viete spustiť aj lokálne, príkazy sú v README v časti Overenie.
 
 **4. Opravy po review**
 

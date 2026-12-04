@@ -3,10 +3,22 @@
 --
 -- Štruktúra skriptu:
 --   1. Základný model – priamy prepis Oracle exportu z Data Modelera (tabuľky a cudzie kľúče).
---   2. Dodatočná logika – úpravy a obmedzenia doplnené priamo pre MySQL (koniec skriptu).
+--   2. Dodatočná logika – úpravy a obmedzenia doplnené priamo pre MySQL.
+--   3. Kontrola kolízií a rolí – procedúry, triggery a pohľad (koniec skriptu).
+--
+-- Časť 3 používa DELIMITER, preto skript importujte cez klienta mysql, MySQL
+-- Workbench alebo phpMyAdmin, nie cez PDO::exec(). Testovacie údaje sú
+-- v seed.sql, testy kolízií v tests.sql.
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
+
+-- Triggery sa zmažú spolu so svojimi tabuľkami.
+DROP VIEW IF EXISTS aktualna_dostupnost_vybavenia;
+DROP PROCEDURE IF EXISTS kontrola_priestoru;
+DROP PROCEDURE IF EXISTS kontrola_polozky_priestoru;
+DROP PROCEDURE IF EXISTS kontrola_vybavenia;
+DROP PROCEDURE IF EXISTS kontrola_polozky_vybavenia;
 
 DROP TABLE IF EXISTS polozka_rezervacie_priestoru;
 DROP TABLE IF EXISTS polozka_rezervacie_vybavenia;
@@ -215,6 +227,20 @@ ALTER TABLE polozka_rezervacie_priestoru
 ALTER TABLE polozka_rezervacie_vybavenia
     DROP COLUMN osoba_id;
 
+-- Úpravy modelu z PR #14. V Oracle exporte zatiaľ nie sú, treba ich doplniť
+-- aj do modelu v Data Modeleri:
+--   * dôvod zamietnutia alebo zrušenia rezervácie,
+--   * namiesto textového stavu vybavenia sa eviduje počet poškodených kusov.
+ALTER TABLE rezervacia_priestoru
+    ADD COLUMN dovod_zamietnutia_zrusenia VARCHAR(500) NULL AFTER datum_rozhodnutia;
+
+ALTER TABLE rezervacia_vybavenia
+    ADD COLUMN dovod_zamietnutia_zrusenia VARCHAR(500) NULL AFTER datum_rozhodnutia;
+
+ALTER TABLE vybavenie
+    DROP COLUMN stav,
+    ADD COLUMN poskodene_mnozstvo INT NOT NULL DEFAULT 0 AFTER celkove_mnozstvo;
+
 -- Kontroly hodnôt
 
 ALTER TABLE priestor
@@ -222,7 +248,8 @@ ALTER TABLE priestor
 
 ALTER TABLE vybavenie
     ADD CONSTRAINT vybavenie_mnozstvo_ck CHECK (celkove_mnozstvo >= 0
-        AND dostupne_mnozstvo BETWEEN 0 AND celkove_mnozstvo);
+        AND dostupne_mnozstvo BETWEEN 0 AND celkove_mnozstvo),
+    ADD CONSTRAINT vybavenie_poskodene_ck CHECK (poskodene_mnozstvo BETWEEN 0 AND celkove_mnozstvo);
 
 -- Hodnoty stavu zodpovedajú UiRequestStatus vo frontende. CAST na BINARY zaručí
 -- presné porovnanie (kolácia *_ci by prijala aj 'Pending' či 'pending ').
@@ -242,3 +269,284 @@ ALTER TABLE polozka_rezervacie_priestoru
 ALTER TABLE polozka_rezervacie_vybavenia
     ADD CONSTRAINT polozka_rez_v_poradie_ck CHECK (poradie > 0),
     ADD CONSTRAINT polozka_rez_v_mnozstvo_ck CHECK (rezervovane_mnozstvo > 0);
+
+-- =====================================================================
+-- Kontrola kolízií a rolí (z PR #14)
+-- =====================================================================
+
+-- Schválená rezervácia nesmie kolidovať s inými schválenými rezerváciami:
+--   * priestor môže mať v jednom čase najviac jednu schválenú rezerváciu,
+--   * súčet rezervovaných kusov vybavenia nesmie v žiadnom okamihu prekročiť
+--     počet nepoškodených kusov (celkove_mnozstvo - poskodene_mnozstvo).
+-- Kontroluje sa pri schválení, pri zmene termínu schválenej rezervácie
+-- a pri pridaní alebo zmene položky schválenej rezervácie. Intervaly sú
+-- polootvorené: rezervácia do 12:00 nekoliduje s rezerváciou od 12:00.
+-- Platnosť intervalu (koniec po začiatku) strážia CHECK obmedzenia vyššie.
+--
+-- Dve kolidujúce rezervácie schválené v tej istej chvíli z dvoch spojení
+-- triggery nezachytia. Backend preto schvaľuje v transakcii a dotknuté riadky
+-- priestoru či vybavenia si pred kontrolou zamkne (SELECT ... FOR UPDATE).
+
+DELIMITER $$
+
+-- Priestory rezervácie p_rezervacia_id nesmú byť v čase <p_zaciatok, p_koniec)
+-- obsadené inou schválenou rezerváciou. Pri p_priestor_id = NULL sa kontrolujú
+-- všetky položky rezervácie, inak iba zadaný priestor.
+CREATE PROCEDURE kontrola_priestoru(
+    IN p_rezervacia_id INT,
+    IN p_priestor_id   INT,
+    IN p_zaciatok      DATETIME,
+    IN p_koniec        DATETIME
+)
+READS SQL DATA
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM polozka_rezervacie_priestoru ina
+        JOIN rezervacia_priestoru r
+            ON r.rezervacia_priestoru_id = ina.rezervacia_priestoru_rezervacia_priestoru_id
+        WHERE r.rezervacia_priestoru_id <> p_rezervacia_id
+          AND r.stav = 'approved'
+          AND r.datum_cas_zaciatku < p_koniec
+          AND r.datum_cas_konca > p_zaciatok
+          AND (ina.priestor_priestor_id = p_priestor_id
+               OR (p_priestor_id IS NULL AND ina.priestor_priestor_id IN (
+                       SELECT nova.priestor_priestor_id
+                       FROM polozka_rezervacie_priestoru nova
+                       WHERE nova.rezervacia_priestoru_rezervacia_priestoru_id = p_rezervacia_id)))
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Priestor je uz v tomto termine rezervovany!';
+    END IF;
+END$$
+
+-- Nová alebo zmenená položka sa kontroluje, iba ak patrí schválenej rezervácii.
+CREATE PROCEDURE kontrola_polozky_priestoru(
+    IN p_rezervacia_id INT,
+    IN p_priestor_id   INT
+)
+READS SQL DATA
+BEGIN
+    DECLARE v_zaciatok DATETIME;
+    DECLARE v_koniec   DATETIME;
+
+    -- MAX vráti vždy jeden riadok: NULL, ak rezervácia nie je schválená.
+    SELECT MAX(datum_cas_zaciatku), MAX(datum_cas_konca)
+    INTO v_zaciatok, v_koniec
+    FROM rezervacia_priestoru
+    WHERE rezervacia_priestoru_id = p_rezervacia_id
+      AND stav = 'approved';
+
+    IF v_zaciatok IS NOT NULL THEN
+        CALL kontrola_priestoru(p_rezervacia_id, p_priestor_id, v_zaciatok, v_koniec);
+    END IF;
+END$$
+
+-- Pre každú položku rezervácie p_rezervacia_id: v žiadnom okamihu intervalu
+-- <p_zaciatok, p_koniec) nesmú kusy v ostatných schválených rezerváciách spolu
+-- s touto položkou prekročiť počet nepoškodených kusov. Obsadenosť rastie iba
+-- na začiatku rezervácie, preto stačí overiť okamih p_zaciatok a začiatky
+-- ostatných schválených rezervácií vnútri intervalu. Pri p_vybavenie_id = NULL
+-- sa kontrolujú všetky položky rezervácie, inak iba zadané vybavenie
+-- s množstvom p_mnozstvo.
+CREATE PROCEDURE kontrola_vybavenia(
+    IN p_rezervacia_id INT,
+    IN p_vybavenie_id  INT,
+    IN p_mnozstvo      INT,
+    IN p_zaciatok      DATETIME,
+    IN p_koniec        DATETIME
+)
+READS SQL DATA
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM (
+            SELECT vybavenie_vybavenie_id AS vybavenie_id,
+                   rezervovane_mnozstvo   AS mnozstvo
+            FROM polozka_rezervacie_vybavenia
+            WHERE p_vybavenie_id IS NULL
+              AND rezervacia_vybavenia_rezervacia_vybavenia_id = p_rezervacia_id
+            UNION ALL
+            SELECT p_vybavenie_id, p_mnozstvo
+            FROM DUAL
+            WHERE p_vybavenie_id IS NOT NULL
+        ) nova
+        JOIN vybavenie v
+            ON v.vybavenie_id = nova.vybavenie_id
+        JOIN (
+            SELECT p_zaciatok AS okamih
+            UNION
+            SELECT datum_cas_zaciatku
+            FROM rezervacia_vybavenia
+            WHERE rezervacia_vybavenia_id <> p_rezervacia_id
+              AND stav = 'approved'
+              AND datum_cas_zaciatku > p_zaciatok
+              AND datum_cas_zaciatku < p_koniec
+        ) t
+        WHERE nova.mnozstvo + (
+                SELECT COALESCE(SUM(ina.rezervovane_mnozstvo), 0)
+                FROM polozka_rezervacie_vybavenia ina
+                JOIN rezervacia_vybavenia r
+                    ON r.rezervacia_vybavenia_id = ina.rezervacia_vybavenia_rezervacia_vybavenia_id
+                WHERE ina.vybavenie_vybavenie_id = nova.vybavenie_id
+                  AND r.rezervacia_vybavenia_id <> p_rezervacia_id
+                  AND r.stav = 'approved'
+                  AND r.datum_cas_zaciatku <= t.okamih
+                  AND r.datum_cas_konca > t.okamih
+              ) > v.celkove_mnozstvo - v.poskodene_mnozstvo
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Nie je dostatok volneho vybavenia v tomto termine!';
+    END IF;
+END$$
+
+-- Nová alebo zmenená položka sa kontroluje, iba ak patrí schválenej rezervácii.
+CREATE PROCEDURE kontrola_polozky_vybavenia(
+    IN p_rezervacia_id INT,
+    IN p_vybavenie_id  INT,
+    IN p_mnozstvo      INT
+)
+READS SQL DATA
+BEGIN
+    DECLARE v_zaciatok DATETIME;
+    DECLARE v_koniec   DATETIME;
+
+    -- MAX vráti vždy jeden riadok: NULL, ak rezervácia nie je schválená.
+    SELECT MAX(datum_cas_zaciatku), MAX(datum_cas_konca)
+    INTO v_zaciatok, v_koniec
+    FROM rezervacia_vybavenia
+    WHERE rezervacia_vybavenia_id = p_rezervacia_id
+      AND stav = 'approved';
+
+    IF v_zaciatok IS NOT NULL THEN
+        CALL kontrola_vybavenia(p_rezervacia_id, p_vybavenie_id, p_mnozstvo, v_zaciatok, v_koniec);
+    END IF;
+END$$
+
+-- Schválenie rezervácie alebo zmena termínu už schválenej rezervácie.
+CREATE TRIGGER rezervacia_priestoru_kolizia_bu
+BEFORE UPDATE ON rezervacia_priestoru
+FOR EACH ROW
+BEGIN
+    IF NEW.stav = 'approved'
+       AND (OLD.stav <> 'approved'
+            OR NEW.datum_cas_zaciatku <> OLD.datum_cas_zaciatku
+            OR NEW.datum_cas_konca <> OLD.datum_cas_konca) THEN
+        CALL kontrola_priestoru(NEW.rezervacia_priestoru_id, NULL,
+                                NEW.datum_cas_zaciatku, NEW.datum_cas_konca);
+    END IF;
+END$$
+
+CREATE TRIGGER rezervacia_vybavenia_kolizia_bu
+BEFORE UPDATE ON rezervacia_vybavenia
+FOR EACH ROW
+BEGIN
+    IF NEW.stav = 'approved'
+       AND (OLD.stav <> 'approved'
+            OR NEW.datum_cas_zaciatku <> OLD.datum_cas_zaciatku
+            OR NEW.datum_cas_konca <> OLD.datum_cas_konca) THEN
+        CALL kontrola_vybavenia(NEW.rezervacia_vybavenia_id, NULL, NULL,
+                                NEW.datum_cas_zaciatku, NEW.datum_cas_konca);
+    END IF;
+END$$
+
+-- Položky: rezerváciu možno vložiť rovno ako schválenú, jej položky sa
+-- skontrolujú pri vkladaní.
+CREATE TRIGGER polozka_rezervacie_priestoru_kolizia_bi
+BEFORE INSERT ON polozka_rezervacie_priestoru
+FOR EACH ROW
+    CALL kontrola_polozky_priestoru(NEW.rezervacia_priestoru_rezervacia_priestoru_id,
+                                    NEW.priestor_priestor_id)$$
+
+CREATE TRIGGER polozka_rezervacie_priestoru_kolizia_bu
+BEFORE UPDATE ON polozka_rezervacie_priestoru
+FOR EACH ROW
+    CALL kontrola_polozky_priestoru(NEW.rezervacia_priestoru_rezervacia_priestoru_id,
+                                    NEW.priestor_priestor_id)$$
+
+CREATE TRIGGER polozka_rezervacie_vybavenia_kolizia_bi
+BEFORE INSERT ON polozka_rezervacie_vybavenia
+FOR EACH ROW
+    CALL kontrola_polozky_vybavenia(NEW.rezervacia_vybavenia_rezervacia_vybavenia_id,
+                                    NEW.vybavenie_vybavenie_id,
+                                    NEW.rezervovane_mnozstvo)$$
+
+CREATE TRIGGER polozka_rezervacie_vybavenia_kolizia_bu
+BEFORE UPDATE ON polozka_rezervacie_vybavenia
+FOR EACH ROW
+    CALL kontrola_polozky_vybavenia(NEW.rezervacia_vybavenia_rezervacia_vybavenia_id,
+                                    NEW.vybavenie_vybavenie_id,
+                                    NEW.rezervovane_mnozstvo)$$
+
+-- Partner Mesto Trnava nesmie mať žiadnu inú rolu. Študent, vyučujúci
+-- a správca sa prekrývať môžu.
+CREATE TRIGGER partner_mesto_trnava_rola_bi
+BEFORE INSERT ON partner_mesto_trnava
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM student WHERE osoba_id = NEW.osoba_id)
+       OR EXISTS (SELECT 1 FROM vyucujuci WHERE osoba_id = NEW.osoba_id)
+       OR EXISTS (SELECT 1 FROM spravca WHERE osoba_id = NEW.osoba_id) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Partner Mesto Trnava nemoze mat prekryv s inym podtypom!';
+    END IF;
+END$$
+
+CREATE TRIGGER student_rola_bi
+BEFORE INSERT ON student
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM partner_mesto_trnava WHERE osoba_id = NEW.osoba_id) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Student nemoze byt zaroven Partner Mesto Trnava!';
+    END IF;
+END$$
+
+CREATE TRIGGER vyucujuci_rola_bi
+BEFORE INSERT ON vyucujuci
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM partner_mesto_trnava WHERE osoba_id = NEW.osoba_id) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Vyucujuci nemoze byt zaroven Partner Mesto Trnava!';
+    END IF;
+END$$
+
+CREATE TRIGGER spravca_rola_bi
+BEFORE INSERT ON spravca
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM partner_mesto_trnava WHERE osoba_id = NEW.osoba_id) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Spravca nemoze byt zaroven Partner Mesto Trnava!';
+    END IF;
+END$$
+
+DELIMITER ;
+
+-- Aktuálne voľné množstvo vybavenia: nepoškodené kusy mínus kusy v práve
+-- prebiehajúcich schválených rezerváciách. Stĺpec vybavenie.dostupne_mnozstvo
+-- sa zatiaľ nikde neprepočítava, aktuálny stav ukazuje tento pohľad.
+CREATE OR REPLACE VIEW aktualna_dostupnost_vybavenia AS
+SELECT
+    v.vybavenie_id,
+    v.nazov,
+    v.typ,
+    v.celkove_mnozstvo,
+    v.celkove_mnozstvo - v.poskodene_mnozstvo - COALESCE(SUM(
+        CASE WHEN r.rezervacia_vybavenia_id IS NOT NULL THEN p.rezervovane_mnozstvo ELSE 0 END
+    ), 0) AS dostupne_mnozstvo
+FROM vybavenie v
+LEFT JOIN polozka_rezervacie_vybavenia p
+    ON p.vybavenie_vybavenie_id = v.vybavenie_id
+LEFT JOIN rezervacia_vybavenia r
+    ON r.rezervacia_vybavenia_id = p.rezervacia_vybavenia_rezervacia_vybavenia_id
+   AND r.stav = 'approved'
+   AND NOW() >= r.datum_cas_zaciatku
+   AND NOW() < r.datum_cas_konca
+GROUP BY
+    v.vybavenie_id,
+    v.nazov,
+    v.typ,
+    v.celkove_mnozstvo,
+    v.poskodene_mnozstvo;

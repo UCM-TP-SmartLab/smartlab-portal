@@ -224,6 +224,15 @@ jobs:
             (ucel, datum_cas_zaciatku, datum_cas_konca, stav, datum_vytvorenia, osoba_osoba_id)
             VALUES ('x', '2026-01-01 12:00', '2026-01-01 10:00', 'pending', NOW(), 1)"
 
+      - name: Testovacie údaje a testy kolízií
+        run: |
+          [ -f database/mysql/schema.sql ] || exit 0
+          db() { mysql -h 127.0.0.1 -u root -proot --default-character-set=utf8mb4 "$@"; }
+          # Čistá schéma – predchádzajúci krok do nej vložil vlastné záznamy.
+          db smartlab < database/mysql/schema.sql
+          db smartlab < database/mysql/seed.sql
+          db smartlab < database/mysql/tests.sql
+
   # Pravidlo vetvy dev vyžaduje kontrolu s týmto názvom – súhrn všetkých verzií MySQL.
   database-summary:
     name: Databáza (import schémy)
