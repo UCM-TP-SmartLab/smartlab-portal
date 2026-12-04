@@ -5,12 +5,86 @@ namespace App\Controllers;
 
 use App\Core\Auth;
 use App\Core\Response;
+use App\Repositories\AccountRepository;
 
 /**
  * Spracovanie HTTP požiadaviek súvisiacich s autentifikáciou.
  */
 class AuthController
 {
+    /**
+     * Overí prihlasovacie údaje a prihlási používateľa
+     */
+    public function login(AccountRepository $repository): void
+    {
+        $this->disableCache();
+
+        // načítanie JSON údajov z HTTP požiadavky
+        $data = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        // Kontrola vstupných údajov
+        if (
+            !is_array($data) || 
+            !isset($data['email'], $data['password']) || 
+            !is_string($data['email']) || 
+            !is_string($data['password'])
+        ) {
+            Response::error(
+                'INVALID_INPUT',
+                'Zadajte e-mail a heslo.',
+                400
+            );
+            return;
+        }
+
+        $email = trim($data['email']);
+        $password = $data['password'];
+
+        // Validácia e-mailu a hesla.
+        if (
+            !filter_var($email, FILTER_VALIDATE_EMAIL) || 
+            strlen($email) > 100 || 
+            $password === '' || 
+            strlen($password) > 72 || 
+            str_contains($password, "\0")
+        ) {
+            Response::error(
+                'INVALID_INPUT',
+                'Neplatný formát prihlasovacích údajov.',
+                400
+            );
+            return;
+        }
+
+        // Vyhľadávanie používateľského účtu.
+        $account = $repository->findByEmail($email);
+
+        // Overenie účtu a hesla.
+        if (
+            $account === null ||
+            $account['stav_uctu'] !== 'aktivny' || 
+            !password_verify($password, $account['hash_hesla'])
+        ) {
+            Response::error(
+                'LOGIN_FAILED',
+                'Neplatné prihlasovacie údaje.',
+                401
+            );
+            return;
+        }
+
+        // Vytvorenie prihlásenej session.
+        Auth::login((int) $account['osoba_id']);
+
+        Response::json([
+            'authenticated' => true,
+            'person_id' => Auth::id()
+        ]);
+    }
+    
     /**
      * Vráti informáciu o aktuálnom prihlásení.
      */

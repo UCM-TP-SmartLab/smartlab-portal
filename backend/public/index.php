@@ -7,10 +7,16 @@ require_once __DIR__ . '/../app/Core/Response.php';
 require_once __DIR__ . '/../app/Core/Session.php';
 require_once __DIR__ . '/../app/Core/Auth.php';
 require_once __DIR__ . '/../app/Controllers/AuthController.php';
+require_once __DIR__ . '/../app/Core/Env.php';
+require_once __DIR__ . '/../app/Core/Database.php';
+require_once __DIR__ . '/../app/Repositories/AccountRepository.php';
 
 use App\Core\Router;
 use App\Core\Response;
 use App\Controllers\AuthController;
+use App\Core\Env;
+use App\Core\Database;
+use App\Repositories\AccountRepository;
 
 // Povolená adresa frontendovej aplikácie.
 $allowedOrigin = 'http://localhost:4200';
@@ -65,6 +71,34 @@ $router->add('GET', '/api/spaces/{id}', function(string $id): void {
             'message' => 'Detail priestoru SmartLab'
         ]
     ]);
+});
+
+// Prihlásenie používateľa.
+$router->add('POST', '/api/auth/login', function(): void {
+    try {
+        Env::load(__DIR__ . '/../.env');
+
+        $pdo = Database::connect(
+            $_ENV['DB_HOST'],
+            $_ENV['DB_NAME'],
+            $_ENV['DB_USER'],
+            $_ENV['DB_PASSWORD']
+        );
+
+        $repository = new AccountRepository($pdo);
+
+        $controller = new AuthController();
+        $controller->login($repository);
+
+    } catch (\PDOException | \RuntimeException $e) {
+        error_log($e->getMessage());
+
+        Response::error(
+            'SERVICE_UNAVAILABLE',
+            'Služba je momentálne nedostupná.',
+            503
+        );
+    }
 });
 
 // Informácia o aktuálne prihlásenej osobe.
