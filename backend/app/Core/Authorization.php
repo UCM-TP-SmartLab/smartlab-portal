@@ -92,4 +92,20 @@ final class Authorization
 
         return array_values(array_unique($permissions));
     }
+
+    /**
+     * Overí, či používateľ disponuje požadovaným oprávnením.
+     * 
+     * @param string[] $roles
+     */
+    public static function hasPermission(
+        array $roles,
+        string $permissions
+    ): bool {
+        return in_array(
+            $permissions,
+            self::resolvePermissions($roles),
+            true
+        );
+    }
 }
