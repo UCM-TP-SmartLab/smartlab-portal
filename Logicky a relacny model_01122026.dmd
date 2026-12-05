@@ -1,0 +1,8 @@
+<?xml version = '1.0' encoding = 'UTF-8'?>
+<OSDM_Design class="oracle.dbtools.crest.model.design.Design" name="Logicky a relacny model_01122026" id="C9402322-3E1D-E0C9-2640-8B8B545EEDBD" version="3.5">
+<createdBy>Erik Kuruc</createdBy>
+<createdTime>2026-11-20 09:59:13 UTC</createdTime>
+<ownerDesignName>Logicky a relacny model_20112026</ownerDesignName>
+<capitalNames>false</capitalNames>
+<designId>C9402322-3E1D-E0C9-2640-8B8B545EEDBD</designId>
+</OSDM_Design>
