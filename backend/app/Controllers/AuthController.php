@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Response;
 use App\Repositories\AccountRepository;
+use App\Core\Authorization;
 
 /**
  * Spracovanie HTTP požiadaviek súvisiacich s autentifikáciou.
@@ -76,25 +77,54 @@ class AuthController
             return;
         }
 
-        // Vytvorenie prihlásenej session.
-        Auth::login((int) $account['osoba_id']);
+        // Zostavenie údajov používateľa.
+        $user = $this->buildUserData($account, $repository);
+
+        // vytvorenie prihlásenej session.
+        Auth::login($user['id']);
 
         Response::json([
-            'authenticated' => true,
-            'person_id' => Auth::id()
+            'user' => $user,
         ]);
     }
     
     /**
      * Vráti informáciu o aktuálnom prihlásení.
      */
-    public function me(): void
+    public function me(AccountRepository $repository): void
     {
         $this->disableCache();
 
+        $personId = Auth::id();
+
+        if ($personId === null) {
+            Response::error(
+                'UNAUTHENTICATED',
+                'Používateľ nie je prihlásený.',
+                401
+            );
+            return;
+        }
+
+
+        $account = $repository->findByPersonId($personId);
+
+        if (
+            $account === null || 
+            $account['stav_uctu'] !== 'aktivny'
+        ) {
+            Auth::logout();
+
+            Response::error(
+                'UNAUTHENTICATED',
+                'Používateľský účet nie je dostupný.',
+                401
+            );
+            return;
+        }
+
         Response::json([
-            'authenticated' => Auth::check(),
-            'person_id' => Auth::id()
+            'user' => $this->buildUserData($account, $repository),
         ]);
     }
 
@@ -110,6 +140,32 @@ class AuthController
         Response::json([
             'message' => 'Používateľ bol odhlásený.'
         ]);
+    }
+
+    /**
+     * Zostaví údaje používateľa vrátane rolí a oprávnení.
+     */
+    private function buildUserData(
+        array $account,
+        AccountRepository $repository
+    ): array {
+        $personId = (int) $account['osoba_id'];
+
+        $roles = Authorization::resolveRoles(
+            $personId,
+            $repository->findRolesByPersonId($personId)
+        );
+
+        $permissions = Authorization::resolvePermissions($roles);
+
+        return [
+            'id' => $personId,
+            'firstName' => $account['meno'],
+            'lastName' => $account['priezvisko'],
+            'email' => $account['email'],
+            'roles' => $roles,
+            'permissions' => $permissions,
+        ];
     }
 
     /**

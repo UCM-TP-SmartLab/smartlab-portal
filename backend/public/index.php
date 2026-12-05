@@ -10,6 +10,7 @@ require_once __DIR__ . '/../app/Controllers/AuthController.php';
 require_once __DIR__ . '/../app/Core/Env.php';
 require_once __DIR__ . '/../app/Core/Database.php';
 require_once __DIR__ . '/../app/Repositories/AccountRepository.php';
+require_once __DIR__ . '/../app/Core/Authorization.php';
 
 use App\Core\Router;
 use App\Core\Response;
@@ -50,6 +51,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
+/**
+ * Vytvorí databázové pripojenie podľa konfigurácie.
+ */
+function createDatabaseConnection(): \PDO
+{
+    Env::load(__DIR__ . '/../.env');
+
+    return Database::connect(
+        $_ENV['DB_HOST'],
+        $_ENV['DB_NAME'],
+        $_ENV['DB_USER'],
+        $_ENV['DB_PASSWORD']
+    );
+}
 
 // Vytvorenie inštancie routera.
 $router = new Router();
@@ -76,14 +91,7 @@ $router->add('GET', '/api/spaces/{id}', function(string $id): void {
 // Prihlásenie používateľa.
 $router->add('POST', '/api/auth/login', function(): void {
     try {
-        Env::load(__DIR__ . '/../.env');
-
-        $pdo = Database::connect(
-            $_ENV['DB_HOST'],
-            $_ENV['DB_NAME'],
-            $_ENV['DB_USER'],
-            $_ENV['DB_PASSWORD']
-        );
+        $pdo = createDatabaseConnection();
 
         $repository = new AccountRepository($pdo);
 
@@ -103,8 +111,22 @@ $router->add('POST', '/api/auth/login', function(): void {
 
 // Informácia o aktuálne prihlásenej osobe.
 $router->add('GET', '/api/auth/me', function(): void {
-    $controller = new AuthController();
-    $controller->me();
+    try {
+        $pdo = createDatabaseConnection();
+
+        $repository = new AccountRepository($pdo);
+
+        $controller = new AuthController();
+        $controller->me($repository);
+    } catch (\RuntimeException $e) {
+        error_log($e->getMessage());
+
+        Response::error(
+            'SERVICE_UNAVAILABLE',
+            'Služba je momentálne nedostupná.',
+            503
+        );
+    }
 });
 
 // Odhlásenie aktuálne prihláseného používateľa.
