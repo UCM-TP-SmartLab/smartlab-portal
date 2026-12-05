@@ -33,7 +33,7 @@ export class SeoService {
       const link = this.document.createElement("link");
       link.rel = "canonical";
       link.href = url;
-      this.document.head.append(link);
+      this.document.head.appendChild(link);
       this.meta.updateTag({ property: "og:url", content: url });
     } else this.meta.removeTag('property="og:url"');
   }
