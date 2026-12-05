@@ -44,6 +44,32 @@ final class AccountRepository
     }
 
     /**
+     * Vyhľadá používateľa podľa ID osoby.
+     */
+    public function findByPersonId(int $personId): ?array
+    {
+        $sql = "
+            SELECT
+                o.osoba_id,
+                o.meno,
+                o.priezvisko,
+                o.email,
+                u.stav_uctu
+            FROM osoba o
+            INNER JOIN prihlasovacie_ucty u
+                ON u.osoba_osoba_id = o.osoba_id
+            WHERE o.osoba_id = :person_id
+        ";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute(['person_id' => $personId]);
+
+        $account = $stmt->fetch();
+
+        return $account === false ? null : $account;
+    }
+
+    /**
      * Vráti všetky roly priradené konkrétnej osobe.
      * 
      * @return string[]
@@ -69,7 +95,7 @@ final class AccountRepository
 
         UNION ALL
 
-        SELECT 'partner' AS rola
+        SELECT 'trnava_partner' AS rola
         FROM partner_mesto_trnava
         WHERE osoba_id = :partner_id
         ";

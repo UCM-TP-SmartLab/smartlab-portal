@@ -8,6 +8,42 @@ namespace App\Core;
  */
 final class Authorization
 {
+    private const ROLE_PERMISSIONS = [
+        'student' => [
+            'reservations:create',
+            'reservations:read_own',
+            'reservations:cancel_own',
+        ],
+
+        'teacher' => [
+            'reservations:create',
+            'reservations:read_own',
+            'reservations:cancel_own',
+        ],
+
+        'trnava_partner' => [
+            'reservations:create',
+            'reservations:read_own',
+            'reservations:cancel_own',
+        ],
+
+        'manager' => [
+            'reservations:create',
+            'reservations:read_own',
+            'reservations:cancel_own',
+            'reservations:read_assigned',
+            'reservations:approve',
+            'reservations:reject',
+            'spaces:manage_assigned',
+            'equipment:manage_assigned',
+        ],
+        
+        'admin' => [
+            'spaces:manage_all',
+            'equipment:manage_all',
+        ],
+    ];
+
     /**
      * Doplní administrátorskú rolu podľa konfigurácie.
      * 
@@ -35,5 +71,25 @@ final class Authorization
         }
 
         return array_values(array_unique($roles));
+    }
+
+    /**
+     * Získa oprávnenia zo všetkých rolí používateľa
+     * 
+     * @param string[] $roles
+     * @return string[]
+     */
+    public static function resolvePermissions(array $roles): array
+    {
+        $permissions = [];
+
+        foreach ($roles as $role) {
+            $permissions = array_merge(
+                $permissions,
+                self::ROLE_PERMISSIONS[$role] ?? []
+            );
+        }
+
+        return array_values(array_unique($permissions));
     }
 }
