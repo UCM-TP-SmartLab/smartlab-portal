@@ -20,6 +20,7 @@ use App\Core\Env;
 use App\Core\Database;
 use App\Repositories\AccountRepository;
 use App\Core\Csrf;
+use App\Core\Auth;
 
 // Nastavenie zobrazovania a zaznamenávania PHP chýb.
 error_reporting(E_ALL);
@@ -84,8 +85,17 @@ if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
 
     $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
-    // Prihláenie zatiaľ nevyžaduje CSRF token.
+    // Prihlásenie nevyžaduje autentifikáciu ani CSRF token.
     if (!($method === 'POST' && $path === '/api/auth/login')) {
+        if (!Auth::check()) {
+            Response::error(
+                'UNAUTHENTICATED',
+                'Používateľ nie je prihlásený.',
+                401
+            );
+            exit;
+        }
+
         $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
 
         if (!Csrf::validate($token)) {
