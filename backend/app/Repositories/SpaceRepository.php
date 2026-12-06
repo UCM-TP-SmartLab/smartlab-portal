@@ -5,6 +5,12 @@ namespace App\Repositories;
 
 use PDO;
 
+/**
+ * Repository pre prístup k údajom o priestoroch SmartLab.
+ *
+ * Zabezpečuje načítanie priestorov vrátane ich kapacity,
+ * umiestnenia a otváracích hodín.
+ */
 final class SpaceRepository
 {
     public function __construct(
@@ -12,7 +18,9 @@ final class SpaceRepository
     ) {
     }
 
-    // Získanie zoznamu všetkých priestorov.
+    /**
+    * Načíta všetky priestory zoradené podľa názvu.
+    */
     public function findAll(): array
     {
         $sql = 'SELECT
@@ -37,7 +45,11 @@ final class SpaceRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Získanie konkrétneho priestoru podľa ID.
+    /**
+    * Načíta detail priestoru podľa identifikátora.
+    *
+    * Ak priestor neexistuje, vráti null.
+    */
     public function findById(int $id): ?array
     {
         $sql = 'SELECT

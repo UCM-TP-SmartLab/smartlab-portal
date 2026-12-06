@@ -6,6 +6,12 @@ namespace App\Controllers;
 use App\Core\Response;
 use App\Repositories\SpaceRepository;
 
+/**
+ * Controller verejného katalógu priestorov SmartLab.
+ *
+ * Zabezpečuje načítanie zoznamu a detailu priestorov,
+ * validáciu identifikátorov a formátovanie JSON odpovedí.
+ */
 class SpaceController
 {
     public function __construct(
@@ -13,7 +19,11 @@ class SpaceController
     ) {
     }
 
-    // Vráti zoznam priestorov.
+    /**
+    * Vráti zoznam všetkých priestorov.
+    *
+    * GET /api/spaces
+    */
     public function index(): void
     {
         $spaces = $this->repository->findAll();
@@ -26,7 +36,13 @@ class SpaceController
         ]);
     }
 
-    // Vráti detail priestoru podľa ID.
+    /**
+    * Vráti detail priestoru podľa jeho identifikátora.
+    *
+    * GET /api/spaces/{id}
+    *
+    * @param string $id Identifikátor priestoru z URL.
+    */
     public function show(string $id): void
     {
         // ID musí byť kladné celé číslo.
@@ -61,7 +77,12 @@ class SpaceController
         ]);
     }
 
-    // Mapovanie databázových údajov na API odpoveď.
+    /**
+    * Transformuje databázový záznam do formátu REST API.
+    *
+    * Prekladá názvy databázových stĺpcov na anglické
+    * atribúty a zoskupuje otváracie hodiny podľa dní.
+    */
     private function mapSpace(array $space): array
     {
         return [
