@@ -7,6 +7,7 @@ use App\Core\Auth;
 use App\Core\Response;
 use App\Repositories\AccountRepository;
 use App\Core\Authorization;
+use App\Core\Csrf;
 
 /**
  * Spracovanie HTTP požiadaviek súvisiacich s autentifikáciou.
@@ -19,6 +20,19 @@ class AuthController
     public function login(AccountRepository $repository): void
     {
         $this->disableCache();
+
+        $contentType = strtolower(trim(
+            explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]
+        ));
+
+        if ($contentType !== 'application/json') {
+            Response::error(
+                'UNSUPPORTED_MEDIA_TYPE',
+                'Požadovaný formát je application/json.',
+                415
+            );
+            return;
+        }
 
         // načítanie JSON údajov z HTTP požiadavky
         $data = json_decode(
@@ -85,6 +99,7 @@ class AuthController
 
         Response::json([
             'user' => $user,
+            'csrfToken' => Csrf::generate()
         ]);
     }
     
@@ -125,6 +140,7 @@ class AuthController
 
         Response::json([
             'user' => $this->buildUserData($account, $repository),
+            'csrfToken' => Csrf::token()
         ]);
     }
 

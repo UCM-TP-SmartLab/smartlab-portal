@@ -11,6 +11,7 @@ require_once __DIR__ . '/../app/Core/Env.php';
 require_once __DIR__ . '/../app/Core/Database.php';
 require_once __DIR__ . '/../app/Repositories/AccountRepository.php';
 require_once __DIR__ . '/../app/Core/Authorization.php';
+require_once __DIR__ . '/../app/Core/Csrf.php';
 
 use App\Core\Router;
 use App\Core\Response;
@@ -18,6 +19,7 @@ use App\Controllers\AuthController;
 use App\Core\Env;
 use App\Core\Database;
 use App\Repositories\AccountRepository;
+use App\Core\Csrf;
 
 // Povolená adresa frontendovej aplikácie.
 $allowedOrigin = 'http://localhost:4200';
@@ -32,7 +34,7 @@ if ($origin === $allowedOrigin) {
 
 // Povolené HTTP metódy a hlavičky.
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-CSRF-Token');
 header('Access-Control-Allow-Credentials: true');
 
 
@@ -49,6 +51,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
     http_response_code(204);
     exit;
+}
+
+// Kontrola požiadaviek meniacich údaje.
+$method = $_SERVER['REQUEST_METHOD'];
+
+if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+    if ($origin !== '' && $origin !== $allowedOrigin) {
+        Response::error(
+            'FORBIDDEN_ORIGIN',
+            'Nepovolený pôvod požiadavky.',
+            403
+        );
+        exit;
+    }
+
+    $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+
+    // Prihláenie zatiaľ nevyžaduje CSRF token.
+    if (!($method === 'POST' && $path === '/api/auth/login')) {
+        $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+
+        if (!Csrf::validate($token)) {
+            Response::error(
+                'INVALID_CSRF_TOKEN',
+                'Neplatný alebo chýbajúci CSRF token.',
+                403
+            );
+            exit;
+        }
+    }
 }
 
 /**
