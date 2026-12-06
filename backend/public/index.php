@@ -21,6 +21,22 @@ use App\Core\Database;
 use App\Repositories\AccountRepository;
 use App\Core\Csrf;
 
+// Nastavenie zobrazovania a zaznamenávania PHP chýb.
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
+// Centrálne spracovanie neočakávaných výnimiek a chýb.
+set_exception_handler(function (\Throwable $e): void {
+    error_log((string) $e);
+
+    Response::error(
+        'INTERNAL_SERVER_ERROR',
+        'Nastala neočakávaná chyba servera.',
+        500
+    );
+});
+
 // Povolená adresa frontendovej aplikácie.
 $allowedOrigin = 'http://localhost:4200';
 
