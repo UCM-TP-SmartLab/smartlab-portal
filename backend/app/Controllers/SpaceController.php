@@ -4,16 +4,25 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Response;
+use App\Repositories\SpaceRepository;
 
 class SpaceController
 {
+    public function __construct(
+        private readonly SpaceRepository $repository
+    ) {
+    }
+
     // Vráti zoznam priestorov.
     public function index(): void
     {
+        $spaces = $this->repository->findAll();
+
         Response::json([
-            'data' => [
-                'message' => 'Zoznam priestorov SmartLab'
-            ]
+            'data' => array_map(
+                fn(array $space): array => $this->mapSpace($space),
+                $spaces
+            )
         ]);
     }
 
@@ -36,11 +45,41 @@ class SpaceController
             return;
         }
 
+        $space = $this->repository->findById((int) $id);
+
+        if ($space === null) {
+            Response::error(
+                'SPACE_NOT_FOUND',
+                'Požadovaný priestor neexistuje.',
+                404
+            );
+            return;
+        }
+
         Response::json([
-            'data' => [
-                'id' => $id,
-                'message' => 'Detail priestoru SmartLab'
-            ]
+            'data' => $this->mapSpace($space)
         ]);
+    }
+
+    // Mapovanie databázových údajov na API odpoveď.
+    private function mapSpace(array $space): array
+    {
+        return [
+            'id' => (int) $space['priestor_id'],
+            'name' => $space['nazov'],
+            'type' => $space['typ'],
+            'location' => $space['umiestnenie'],
+            'capacity' => (int) $space['kapacita'],
+            'description' => $space['popis'],
+            'openingHours' => [
+                'monday' => $space['pondelok'],
+                'tuesday' => $space['utorok'],
+                'wednesday' => $space['streda'],
+                'thursday' => $space['stvrtok'],
+                'friday' => $space['piatok'],
+                'saturday' => $space['sobota'],
+                'sunday' => $space['nedela']
+            ]
+        ];
     }
 }

@@ -5,10 +5,16 @@ declare(strict_types=1);
 require_once __DIR__ . '/../app/Core/Router.php';
 require_once __DIR__ . '/../app/Core/Response.php';
 require_once __DIR__ . '/../app/Controllers/SpaceController.php';
+require_once __DIR__ . '/../app/Core/Env.php';
+require_once __DIR__ . '/../app/Core/Database.php';
+require_once __DIR__ . '/../app/Repositories/SpaceRepository.php';
 
 use App\Core\Router;
 use App\Core\Response;
 use App\Controllers\SpaceController;
+use App\Core\Env;
+use App\Core\Database;
+use App\Repositories\SpaceRepository;
 
 // Povolená adresa frontendovej aplikácie.
 $allowedOrigin = 'http://localhost:4200';
@@ -42,20 +48,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit;
 }
 
+// Vytvorenie databázového pripojenia.
+function createDatabaseConnection(): PDO
+{
+    Env::load(__DIR__ . '/../.env');
+
+    return Database::connect(
+        $_ENV['DB_HOST'],
+        $_ENV['DB_NAME'],
+        $_ENV['DB_USER'],
+        $_ENV['DB_PASSWORD']
+    );
+}
 
 // Vytvorenie inštancie routera.
 $router = new Router();
 
 // Zoznam všetkých priestorov.
 $router->add('GET', '/api/spaces', function(): void {
-    $controller = new SpaceController();
-    $controller->index();
+    try {
+        $pdo = createDatabaseConnection();
+        $repository = new SpaceRepository($pdo);
+        $controller = new SpaceController($repository);
+
+        $controller->index();
+    } catch (\RuntimeException $e) {
+        error_log((string) $e);
+
+        Response::error(
+            'SERVICE_UNAVAILABLE',
+            'Služba je momentálne nedostupná.',
+            503
+        );
+    }
 });
 
 // Detail konkrétneho priestoru.
 $router->add('GET', '/api/spaces/{id}', function(string $id): void {
-    $controller = new SpaceController();
-    $controller->show($id);
+    try {
+        $pdo = createDatabaseConnection();
+        $repository = new SpaceRepository($pdo);
+        $controller = new SpaceController($repository);
+
+        $controller->show($id);
+    } catch (\RuntimeException $e) {
+        error_log((string) $e);
+
+        Response::error(
+            'SERVICE_UNAVAILABLE',
+            'Služba je momentálne nedostupná.',
+            503
+        );
+    }
 });
 
 // Spracovanie prichádzajúcej HTTP požiadavky.
