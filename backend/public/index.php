@@ -38,15 +38,25 @@ set_exception_handler(function (\Throwable $e): void {
     );
 });
 
-// Povolená adresa frontendovej aplikácie.
-$allowedOrigin = 'http://localhost:4200';
+// Načítanie konfigurácie aplikácie.
+Env::load(__DIR__ . '/../.env');
 
-// Kontrola pôvodu HTTP požiadavky.
+// Povolené adresy frontendovej aplikácie.
+$allowedOrigins = array_filter(
+    array_map(
+        'trim',
+        explode(',', $_ENV['ALLOWED_ORIGINS'] ?? '')
+    )
+);
+
+// Kontrola pôvodu HTTP požiadavky
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$isAllowedOrigin = in_array($origin, $allowedOrigins, true);
 
-if ($origin === $allowedOrigin) {
-    header('Access-Control-Allow-Origin: ' . $allowedOrigin);
-    header('Vary: Origin');
+header('Vary: Origin');
+
+if ($isAllowedOrigin) {
+    header('Access-Control-Allow-Origin: '.$origin);
 }
 
 // Povolené HTTP metódy a hlavičky.
@@ -57,7 +67,7 @@ header('Access-Control-Allow-Credentials: true');
 
 // Spracovanie predbežnej CORS požiadavky.
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    if ($origin !== $allowedOrigin) {
+    if (!$isAllowedOrigin) {
         Response::error(
             'FORBIDDEN_ORIGIN',
             'Nepovolený pôvod požiadavky.',
@@ -74,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 $method = $_SERVER['REQUEST_METHOD'];
 
 if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
-    if ($origin !== '' && $origin !== $allowedOrigin) {
+    if ($origin !== '' && !$isAllowedOrigin) {
         Response::error(
             'FORBIDDEN_ORIGIN',
             'Nepovolený pôvod požiadavky.',
@@ -114,8 +124,6 @@ if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
  */
 function createDatabaseConnection(): \PDO
 {
-    Env::load(__DIR__ . '/../.env');
-
     return Database::connect(
         $_ENV['DB_HOST'],
         $_ENV['DB_NAME'],
