@@ -177,6 +177,20 @@ $router->add('POST', '/api/auth/login', function(): void {
 
 // Informácia o aktuálne prihlásenej osobe.
 $router->add('GET', '/api/auth/me', function(): void {
+    // Neprihlásený používateľ nepotrebuje databázové pripojenie.
+    if (!Auth::check()) {
+        header('Cache-Control: no-store');
+        header('Pragma: no-cache');
+
+        Response::error(
+            'UNAUTHENTICATED',
+            'Používateľ nie je prihlásený.',
+            401
+        );
+
+        return;
+    }
+
     try {
         $pdo = createDatabaseConnection();
 
