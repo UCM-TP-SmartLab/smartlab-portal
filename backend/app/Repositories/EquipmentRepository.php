@@ -10,7 +10,7 @@ use PDO;
  * Repository pre prístup k údajom o vybavení SmartLab.
  *
  * Aktuálnu dostupnosť vybavenia získava z databázového
- * pohľadu AKTUALNA_DOSTUPNOST_VYBAVENIA.
+ * pohľadu aktualna_dostupnost_vybavenia.
  */
 final class EquipmentRepository
 {
@@ -33,8 +33,8 @@ final class EquipmentRepository
                     v.celkove_mnozstvo,
                     v.poskodene_mnozstvo,
                     d.dostupne_mnozstvo
-                FROM VYBAVENIE v
-                INNER JOIN AKTUALNA_DOSTUPNOST_VYBAVENIA d
+                FROM vybavenie v
+                INNER JOIN aktualna_dostupnost_vybavenia d
                     ON d.vybavenie_id = v.vybavenie_id
                 ORDER BY v.nazov';
 
@@ -59,8 +59,8 @@ final class EquipmentRepository
                     v.celkove_mnozstvo,
                     v.poskodene_mnozstvo,
                     d.dostupne_mnozstvo
-                FROM VYBAVENIE v
-                INNER JOIN AKTUALNA_DOSTUPNOST_VYBAVENIA d
+                FROM vybavenie v
+                INNER JOIN aktualna_dostupnost_vybavenia d
                     ON d.vybavenie_id = v.vybavenie_id
                 WHERE v.vybavenie_id = :id';
 

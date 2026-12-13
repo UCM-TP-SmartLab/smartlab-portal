@@ -37,7 +37,7 @@ final class SpaceRepository
                     piatok,
                     sobota,
                     nedela
-                FROM PRIESTOR
+                FROM priestor
                 ORDER BY nazov';
 
         $stmt = $this->pdo->query($sql);
@@ -66,7 +66,7 @@ final class SpaceRepository
                     piatok,
                     sobota,
                     nedela
-                FROM PRIESTOR
+                FROM priestor
                 WHERE priestor_id = :id';
 
         $stmt = $this->pdo->prepare($sql);

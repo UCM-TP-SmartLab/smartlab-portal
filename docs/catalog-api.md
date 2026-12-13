@@ -215,7 +215,7 @@ existujúcimi rezerváciami.
 
 ### 6.4 Zdroj údajov
 
-Údaje sú získavané z databázovej tabuľky `PRIESTOR`.
+Údaje sú získavané z databázovej tabuľky `priestor`.
 
 Databázové názvy stĺpcov sú v controlleri
 transformované na anglické názvy atribútov REST API.
@@ -302,17 +302,17 @@ HTTP status: `200 OK`
 
 Údaje sú získavané z databázovej tabuľky:
 
-- `VYBAVENIE`
+- `vybavenie`
 
 Aktuálna dostupnosť je získavaná z databázového pohľadu:
 
-- `AKTUALNA_DOSTUPNOST_VYBAVENIA`
+- `aktualna_dostupnost_vybavenia`
 
 Tabuľka a pohľad sú prepojené prostredníctvom
 identifikátora `vybavenie_id`.
 
 Backend nepoužíva na určenie aktuálnej dostupnosti
-priamo stĺpec `dostupne_mnozstvo` tabuľky `VYBAVENIE`.
+priamo stĺpec `dostupne_mnozstvo` tabuľky `vybavenie`.
 
 ## 8. Aktuálna dostupnosť vybavenia
 
