@@ -118,6 +118,18 @@ jobs:
             php "$test"
           done
 
+      - name: Príprava testovacej konfigurácie
+        run: |
+          cat > backend/.env <<'EOF'
+          DB_HOST=127.0.0.1
+          DB_PORT=3306
+          DB_NAME=smartlab_test
+          DB_USER=smartlab_user
+          DB_PASSWORD=smartlab_ci_password
+          ADMIN_PERSON_IDS=6
+          ALLOWED_ORIGINS="http://localhost:4200"
+          EOF
+
       - name: Spustenie API a kontrola trás
         run: |
           php -S 127.0.0.1:8000 -t backend/public backend/public/index.php > php-server.log 2>&1 &
@@ -145,7 +157,10 @@ jobs:
           check GET /api/spaces 200
           check GET /api/spaces/1 200
           check GET /api/neexistuje 404
-          check DELETE /api/spaces 405
+          check POST /api/spaces 401
+          check DELETE /api/spaces 401
+          check GET /api/auth/me 401
+          check POST /api/auth/logout 401
 
       - name: Log PHP servera
         if: always()
@@ -223,6 +238,15 @@ jobs:
           expect_check rezervacia_priestoru_cas_ck "INSERT INTO rezervacia_priestoru
             (ucel, datum_cas_zaciatku, datum_cas_konca, stav, datum_vytvorenia, osoba_osoba_id)
             VALUES ('x', '2026-01-01 12:00', '2026-01-01 10:00', 'pending', NOW(), 1)"
+
+      - name: Testovacie údaje a testy kolízií
+        run: |
+          [ -f database/mysql/schema.sql ] || exit 0
+          db() { mysql -h 127.0.0.1 -u root -proot --default-character-set=utf8mb4 "$@"; }
+          # Čistá schéma – predchádzajúci krok do nej vložil vlastné záznamy.
+          db smartlab < database/mysql/schema.sql
+          db smartlab < database/mysql/seed.sql
+          db smartlab < database/mysql/tests.sql
 
   # Pravidlo vetvy dev vyžaduje kontrolu s týmto názvom – súhrn všetkých verzií MySQL.
   database-summary:

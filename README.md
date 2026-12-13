@@ -101,6 +101,14 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+Databáza (MySQL 8, nie MariaDB) – do prázdnej databázy `smartlab`:
+
+```sh
+mysql smartlab < database/mysql/schema.sql
+mysql smartlab < database/mysql/seed.sql   # testovacie údaje
+mysql smartlab < database/mysql/tests.sql  # testy kolízií, menia údaje
+```
+
 E2E automaticky spustí lokálny statický náhľad a samostatný demo dev server.
 Testy overujú rezerváciu, konflikt so zachovaním formulára, rozhodnutie,
 guardy, verejné HTML bez JS, mobilné menu, šírky 375/800/1440 px a nulové
