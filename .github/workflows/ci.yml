@@ -92,6 +92,19 @@ jobs:
   backend:
     name: Backend (PHP)
     runs-on: ubuntu-24.04
+    # Katalóg priestorov a vybavenia číta z databázy, API preto potrebuje MySQL.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
     steps:
       - uses: actions/checkout@v5
 
@@ -130,6 +143,16 @@ jobs:
           ALLOWED_ORIGINS="http://localhost:4200"
           EOF
 
+      # Databáza a používateľ podľa backend/.env z predchádzajúceho kroku.
+      - name: Testovacia databáza
+        run: |
+          db() { mysql -h 127.0.0.1 -u root -proot --default-character-set=utf8mb4 "$@"; }
+          db -e "CREATE DATABASE smartlab_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          db smartlab_test < database/mysql/schema.sql
+          db smartlab_test < database/mysql/seed.sql
+          db -e "CREATE USER 'smartlab_user'@'%' IDENTIFIED BY 'smartlab_ci_password'"
+          db -e "GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON smartlab_test.* TO 'smartlab_user'@'%'"
+
       - name: Spustenie API a kontrola trás
         run: |
           php -S 127.0.0.1:8000 -t backend/public backend/public/index.php > php-server.log 2>&1 &
@@ -156,6 +179,11 @@ jobs:
 
           check GET /api/spaces 200
           check GET /api/spaces/1 200
+          check GET /api/spaces/abc 400
+          check GET /api/spaces/999999 404
+          check GET /api/equipment 200
+          check GET /api/equipment/1 200
+          check GET /api/equipment/999999 404
           check GET /api/neexistuje 404
           check POST /api/spaces 401
           check DELETE /api/spaces 401
