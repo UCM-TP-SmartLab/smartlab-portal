@@ -16,6 +16,12 @@ require_once __DIR__ . '/../app/Controllers/SpaceController.php';
 require_once __DIR__ . '/../app/Repositories/SpaceRepository.php';
 require_once __DIR__ . '/../app/Repositories/EquipmentRepository.php';
 require_once __DIR__ . '/../app/Controllers/EquipmentController.php';
+require_once __DIR__ . '/../app/Core/AccessGuard.php';
+require_once __DIR__ . '/../app/Repositories/ReservationRepository.php';
+require_once __DIR__ . '/../app/Services/ReservationService.php';
+require_once __DIR__ . '/../app/Controllers/ReservationController.php';
+require_once __DIR__ . '/../app/Services/AccountService.php';
+require_once __DIR__ . '/../app/Controllers/AccountController.php';
 
 use App\Core\Router;
 use App\Core\Response;
@@ -29,6 +35,11 @@ use App\Controllers\SpaceController;
 use App\Repositories\SpaceRepository;
 use App\Repositories\EquipmentRepository;
 use App\Controllers\EquipmentController;
+use App\Repositories\ReservationRepository;
+use App\Services\ReservationService;
+use App\Controllers\ReservationController;
+use App\Services\AccountService;
+use App\Controllers\AccountController;
 
 // Nastavenie zobrazovania a zaznamenávania PHP chýb.
 error_reporting(E_ALL);
@@ -103,8 +114,14 @@ if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
 
     $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
-    // Prihlásenie nevyžaduje autentifikáciu ani CSRF token.
-    if (!($method === 'POST' && $path === '/api/auth/login')) {
+    // Prihlásenie a registrácia nevyžadujú autentifikáciu ani CSRF token.
+    $isPublicAuthRoute = $method === 'POST'
+        && in_array($path, [
+            '/api/auth/login',
+            '/api/auth/register',
+        ], true);
+
+    if (!$isPublicAuthRoute) {
         if (!Auth::check()) {
             Response::error(
                 'UNAUTHENTICATED',
@@ -279,6 +296,211 @@ $router->add('POST', '/api/auth/logout', function(): void {
     $controller = new AuthController();
     $controller->logout();
 });
+
+/**
+ * Vytvorí controller pre správu rezervácií.
+ */
+function createReservationController(): ?ReservationController
+{
+    try {
+        $pdo = createDatabaseConnection();
+    } catch (\RuntimeException $e) {
+        error_log($e->getMessage());
+
+        Response::error(
+            'SERVICE_UNAVAILABLE',
+            'Služba je momentálne nedostupná.',
+            503
+        );
+
+        return null;
+    }
+
+    $accountRepository = new AccountRepository($pdo);
+    $reservationRepository = new ReservationRepository($pdo);
+
+    $service = new ReservationService(
+        $pdo,
+        $reservationRepository
+    );
+
+    return new ReservationController(
+        $service,
+        $accountRepository
+    );
+}
+
+// Vytvorenie rezervácie priestorov.
+$router->add(
+    'POST',
+    '/api/reservations/spaces',
+    function (): void {
+        $controller = createReservationController();
+        $controller?->createSpaceReservation();
+    }
+);
+
+// Vytvorenie rezervácie vybavenia.
+$router->add(
+    'POST',
+    '/api/reservations/equipment',
+    function (): void {
+        $controller = createReservationController();
+        $controller?->createEquipmentReservation();
+    }
+);
+
+// Zoznam vlastných rezervácií.
+$router->add(
+    'GET',
+    '/api/reservations/my',
+    function (): void {
+        $controller = createReservationController();
+        $controller?->getOwnReservations();
+    }
+);
+
+// Zoznam rezervácií pridelených správcovi.
+$router->add(
+    'GET',
+    '/api/reservations/assigned',
+    function (): void {
+        $controller = createReservationController();
+        $controller?->getAssignedReservations();
+    }
+);
+
+// Zrušenie vlastnej rezervácie priestorov.
+$router->add(
+    'POST',
+    '/api/reservations/spaces/{id}/cancel',
+    function (string $id): void {
+        $controller = createReservationController();
+        $controller?->cancelReservation('space', $id);
+    }
+);
+
+// Zrušenie vlastnej rezervácie vybavenia.
+$router->add(
+    'POST',
+    '/api/reservations/equipment/{id}/cancel',
+    function (string $id): void {
+        $controller = createReservationController();
+        $controller?->cancelReservation('equipment', $id);
+    }
+);
+
+// Schválenie rezervácie priestorov.
+$router->add(
+    'POST',
+    '/api/reservations/spaces/{id}/approve',
+    function (string $id): void {
+        $controller = createReservationController();
+        $controller?->approveReservation('space', $id);
+    }
+);
+
+// Zamietnutie rezervácie priestorov.
+$router->add(
+    'POST',
+    '/api/reservations/spaces/{id}/reject',
+    function (string $id): void {
+        $controller = createReservationController();
+        $controller?->rejectReservation('space', $id);
+    }
+);
+
+// Schválenie rezervácie vybavenia.
+$router->add(
+    'POST',
+    '/api/reservations/equipment/{id}/approve',
+    function (string $id): void {
+        $controller = createReservationController();
+        $controller?->approveReservation('equipment', $id);
+    }
+);
+
+// Zamietnutie rezervácie vybavenia.
+$router->add(
+    'POST',
+    '/api/reservations/equipment/{id}/reject',
+    function (string $id): void {
+        $controller = createReservationController();
+        $controller?->rejectReservation('equipment', $id);
+    }
+);
+
+/**
+ * Vytvorí controller pre správu používateľských účtov.
+ */
+function createAccountController(): ?AccountController
+{
+    try {
+        $pdo = createDatabaseConnection();
+    } catch (\RuntimeException $e) {
+        error_log($e->getMessage());
+
+        Response::error(
+            'SERVICE_UNAVAILABLE',
+            'Služba je momentálne nedostupná.',
+            503
+        );
+
+        return null;
+    }
+
+    $repository = new AccountRepository($pdo);
+
+    $service = new AccountService(
+        $pdo,
+        $repository
+    );
+
+    return new AccountController(
+        $repository,
+        $service
+    );
+}
+
+// Registrácia nového používateľa.
+$router->add(
+    'POST',
+    '/api/auth/register',
+    function (): void {
+        $controller = createAccountController();
+        $controller?->register();
+    }
+);
+
+// Zoznam účtov čakajúcich na schválenie.
+$router->add(
+    'GET',
+    '/api/accounts/pending',
+    function (): void {
+        $controller = createAccountController();
+        $controller?->getPendingAccounts();
+    }
+);
+
+// Schválenie používateľského účtu.
+$router->add(
+    'POST',
+    '/api/accounts/{id}/approve',
+    function (string $id): void {
+        $controller = createAccountController();
+        $controller?->approveAccount($id);
+    }
+);
+
+// Zamietnutie používateľského účtu.
+$router->add(
+    'POST',
+    '/api/accounts/{id}/reject',
+    function (string $id): void {
+        $controller = createAccountController();
+        $controller?->rejectAccount($id);
+    }
+);
 
 // Spracovanie prichádzajúcej HTTP požiadavky.
 $router->dispatch(

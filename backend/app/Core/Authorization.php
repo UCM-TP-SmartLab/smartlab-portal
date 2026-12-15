@@ -37,16 +37,19 @@ final class Authorization
             'spaces:manage_assigned',
             'equipment:manage_assigned',
         ],
-        
+
         'admin' => [
             'spaces:manage_all',
             'equipment:manage_all',
+            'accounts:read_pending',
+            'accounts:approve',
+            'accounts:reject',
         ],
     ];
 
     /**
      * Doplní administrátorskú rolu podľa konfigurácie.
-     * 
+     *
      * @param string[] $roles
      * @return string[]
      */
@@ -59,12 +62,12 @@ final class Authorization
             explode(',', $_ENV['ADMIN_PERSON_IDS'] ?? '')
         );
 
-        $eligibleForAdmin = 
-            in_array('manager', $roles, true) || 
+        $eligibleForAdmin =
+            in_array('manager', $roles, true) ||
             in_array('teacher', $roles, true);
 
         if (
-            $eligibleForAdmin && 
+            $eligibleForAdmin &&
             in_array((string) $personId, $adminIds, true)
         ) {
             $roles[] = 'admin';
@@ -75,7 +78,7 @@ final class Authorization
 
     /**
      * Získa oprávnenia zo všetkých rolí používateľa
-     * 
+     *
      * @param string[] $roles
      * @return string[]
      */
@@ -95,7 +98,7 @@ final class Authorization
 
     /**
      * Overí, či používateľ disponuje požadovaným oprávnením.
-     * 
+     *
      * @param string[] $roles
      */
     public static function hasPermission(
