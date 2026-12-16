@@ -10,7 +10,7 @@
         sa k nám a premeňte svoj nápad na niečo skutočné.
       </p>
       <div class="actions">
-        <a mat-flat-button routerLink="/ziadosti-o-pristup"
+        <a *ngIf="config.demo" mat-flat-button routerLink="/ziadosti-o-pristup"
           >Požiadať o prístup ↗</a
         ><a mat-stroked-button routerLink="/rezervacie/nova"
           >Rezervovať miestnosť</a
@@ -83,8 +83,8 @@
         <h3>Máte otázku. Spolu nájdeme cestu.</h3>
         <p>
           SmartLab reaguje na rastúci dopyt po IT odborníkoch. Študenti tu
-          pracujú na projektoch pre mesto Trnava a partnerov – od IoT
-          teplomerov v serverovniach až po aplikáciu pre Trnavské klubovne.
+          pracujú na projektoch pre mesto Trnava a partnerov – od IoT teplomerov
+          v serverovniach až po aplikáciu pre Trnavské klubovne.
         </p>
         <a class="text-link" routerLink="/prilezitosti-pre-studentov"
           >Príležitosti pre študentov →</a

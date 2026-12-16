@@ -5,9 +5,29 @@
 </div>
 <div class="topline">
   <span>Miesto, kde nápady dostávajú priestor.</span>
-  <div>
-    <a routerLink="/prihlasenie">Prihlásenie študenta ↗</a
-    ><a routerLink="/administracia/prihlasenie">Administrácia</a>
+  <div
+    *ngIf="{
+      session: session$ | async,
+      busy: busy$ | async,
+      error: error$ | async,
+    } as vm"
+  >
+    <ng-container *ngIf="!config.demo && vm.session?.id; else guestLinks">
+      <a *ngIf="vm.session?.role === student" routerLink="/rezervacie"
+        >Moje rezervácie</a
+      >
+      <a *ngIf="vm.session?.role !== student" routerLink="/administracia"
+        >Administrácia</a
+      >
+      <button mat-button type="button" [disabled]="vm.busy" (click)="signOut()">
+        Odhlásiť sa
+      </button>
+      <span *ngIf="vm.error" role="alert">{{ vm.error }}</span>
+    </ng-container>
+    <ng-template #guestLinks>
+      <a routerLink="/prihlasenie">Prihlásenie študenta ↗</a>
+      <a routerLink="/administracia/prihlasenie">Administrácia</a>
+    </ng-template>
   </div>
 </div>
 <header class="site-header">

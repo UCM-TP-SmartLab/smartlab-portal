@@ -3,7 +3,7 @@ import { ServerModule } from "@angular/platform-server";
 import { provideServerRendering, RenderMode, withRoutes } from "@angular/ssr";
 import { AppModule } from "./app.module";
 import { AppComponent } from "./app.component";
-import { PUBLIC_CONTENT, PUBLIC_RESOURCES } from "./data/public-content";
+import { PUBLIC_CONTENT } from "./data/public-content";
 import { ServerRoute } from "@angular/ssr";
 const detailRoutes: ServerRoute[] = [
   ...(
@@ -22,9 +22,7 @@ const detailRoutes: ServerRoute[] = [
   })),
   {
     path: "priestory-a-vybavenie/:id",
-    renderMode: RenderMode.Prerender,
-    getPrerenderParams: async () =>
-      PUBLIC_RESOURCES.map((resource) => ({ id: resource.id })),
+    renderMode: RenderMode.Client,
   },
 ];
 @NgModule({

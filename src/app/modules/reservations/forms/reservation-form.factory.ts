@@ -39,7 +39,7 @@ export class ReservationFormFactory {
         purpose: new FormControl("", [
           Validators.required,
           Validators.pattern(/\S/),
-          Validators.maxLength(1000),
+          Validators.maxLength(200),
         ]),
       },
       {

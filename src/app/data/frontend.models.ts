@@ -70,11 +70,19 @@ export interface FrontendReservation extends FrontendReservationDraft {
   id: string;
   ownerId: string;
   status: UiRequestStatus;
+  items?: { resourceId: string; name: string; quantity: number }[];
   startUtc: string;
   endUtc: string;
   history: FrontendHistoryEntry[];
   reason?: string;
 }
+export type FrontendRequestUpdate = Pick<
+  FrontendReservation,
+  "id" | "status" | "reason"
+> & {
+  history?: FrontendHistoryEntry[];
+  historyEntry?: FrontendHistoryEntry;
+};
 export interface FrontendAccessDraft {
   purpose: string;
 }

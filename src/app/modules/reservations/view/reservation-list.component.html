@@ -15,13 +15,16 @@
     <div class="wrap">
       <p class="eyebrow">VÁŠ SMARTLAB</p>
       <h1>{{ vm.id ? "Detail rezervácie" : "Moje rezervácie" }}</h1>
-      <p class="lead">Vaše termíny a ich aktuálny stav v lokálnom deme.</p>
+      <p class="lead">Vaše termíny a ich aktuálny stav.</p>
     </div>
   </section>
   <section class="wrap section">
     <div class="actions">
       <a mat-flat-button routerLink="/rezervacie/nova">Nová rezervácia ↗</a
-      ><a mat-stroked-button routerLink="/ziadosti-o-pristup"
+      ><a
+        *ngIf="config.demo"
+        mat-stroked-button
+        routerLink="/ziadosti-o-pristup"
         >Žiadosti o prístup</a
       >
     </div>
@@ -81,7 +84,10 @@
                 }}</a>
               </h2>
               <p>{{ item.startUtc | instant }} – {{ item.endUtc | instant }}</p>
-              <p class="muted">
+              <p *ngFor="let resource of item.items" class="muted">
+                {{ resource.name }} · {{ resource.quantity }} ks
+              </p>
+              <p *ngIf="!item.items" class="muted">
                 {{ item.resourceId }} · {{ item.quantity }} ks
               </p>
             </div>
@@ -99,7 +105,7 @@
       ><sl-state
         *ngIf="!vm.loading && !vm.bookings?.length"
         title="Zatiaľ žiadne rezervácie"
-        message="Vytvorte demo rezerváciu alebo zmeňte filtre."
+        message="Vytvorte rezerváciu alebo zmeňte filtre."
       ></sl-state></ng-container
     ><ng-template #detail
       ><a class="back-link" routerLink="/rezervacie">← Moje rezervácie</a>
@@ -109,7 +115,12 @@
           labels[item.status]
         }}</span>
         <p>{{ item.startUtc | instant }} – {{ item.endUtc | instant }}</p>
-        <p>Zdroj: {{ item.resourceId }} · Počet: {{ item.quantity }}</p>
+        <p *ngFor="let resource of item.items">
+          {{ resource.name }} · {{ resource.quantity }} ks
+        </p>
+        <p *ngIf="!item.items">
+          Zdroj: {{ item.resourceId }} · Počet: {{ item.quantity }}
+        </p>
         <p *ngIf="item.reason">Dôvod: {{ item.reason }}</p>
         <h3>História stavov</h3>
         <ul>
@@ -130,7 +141,7 @@
       <ng-template #missing
         ><sl-state
           title="Rezervácia sa nenašla"
-          message="Nie je súčasťou vašej aktuálnej demo relácie."
+          message="Rezervácia sa vo vašom zozname nenašla."
         ></sl-state></ng-template
     ></ng-template></section
 ></ng-container>

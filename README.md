@@ -1,9 +1,9 @@
 # SmartLab UCM & Trnava
 
-Staticky generovaný Angular portál s dizajnom Eukalyptus. Produkčný web
-nepotrebuje aplikačný server: doručuje iba HTML, JavaScript, CSS, fonty a obrázky.
-Za behu nevolá API ani externé služby. Verejné stránky obsahujú HTML aj bez
-JavaScriptu; filtre, navigácia aplikácie a demo formuláre používajú JavaScript.
+Staticky generovaný Angular portál s dizajnom Eukalyptus. Verejné obsahové
+stránky majú HTML aj bez JavaScriptu. Prehliadač načítava katalóg, reláciu
+a rezervácie cez /api na tej istej doméne. Prihlásenie používa session cookie
+a zápisové operácie posielajú hlavičku X-CSRF-Token.
 
 ## Spustenie
 
@@ -14,7 +14,14 @@ npm ci
 npm start
 ```
 
-Verejný statický režim počas vývoja: `http://localhost:4200`.
+Frontend beží na `http://localhost:4200` a proxy posiela `/api` na
+`http://127.0.0.1:8000`. Pripravte testovaciu databázu a vlastný `backend/.env`
+podľa [autentifikačného API](docs/auth-api.md). Do `ALLOWED_ORIGINS` pridajte
+`http://localhost:4200`. V koreňovom adresári spustite backend samostatne.
+
+```sh
+php -S 127.0.0.1:8000 -t backend/public backend/public/index.php
+```
 
 ```sh
 npm run start:demo
@@ -42,10 +49,10 @@ pomôcka; na hostingu ho netreba spúšťať.
 
 Hosting musí doručovať `/domov` aj `/domov/` zo súboru `/domov/index.html`.
 Rovnako postupuje pre ostatné vygenerované cesty. `/` je statický vstup.
-Neexistujúca cesta má dostať HTTP 404 a obsah `404.html`; JavaScript potom
-zobrazí aj konkrétny stav chýbajúceho záznamu. Pre priame vstupy na chránené
-produkčné cesty možno použiť `index.csr.html` ako statický fallback, ktorý
-presmeruje na obrazovku nedostupného prihlásenia. Nevytvárajte runtime SSR.
+Neznáme verejné cesty dostanú HTTP 404 a obsah `404.html`. Pravidlá v
+`deploy/.htaccess` obslúžia priame vstupy na chránené cesty a detaily katalógu
+cez `index.csr.html`. Požiadavky pod `/api` preberá PHP backend.
+Postup nasadenia nájdete v [návode pre WebSupport](docs/websupport-nasadenie.md).
 Aktuálna konfigurácia predpokladá hosting v koreni domény (`base href="/"`).
 
 Skutočnú doménu nastavte do `site.config.json`, napr. ako čistý HTTPS pôvod
@@ -69,25 +76,19 @@ prerenderovaných verejných ciest; súkromné cesty a 404 sú vylúčené.
 
 Bez dodaných schválených obsahových záznamov sú produkčné zoznamy prázdne.
 Fotografie, kapacity, e-mail, telefón ani prevádzkové hodiny sa nevymýšľajú.
-Pôvodné verejné API sa podľa požiadavky na statický web nevolá.
 
 ## Hotové obrazovky a hranice
 
 Domov, O SmartLabe, kontakt, aktuality/projekty/podujatia/partneri/študentské
 príležitosti so zoznamom a detailom; katalóg a detail zdroja; samostatná
 obsadenosť; verejný kalendár podujatí; študentské a správcovské prihlásenie;
-demo rezervácia, vlastné rezervácie a história, zrušenie, žiadosti o prístup,
-správcovská fronta a rozhodnutie; administrátorské prehľady zdrojov a rolí.
+vytvorenie a zrušenie vlastných rezervácií, prehľad stavov, správcovská fronta,
+schválenie a zamietnutie. Živá obsadenosť, prístupové žiadosti, administrátorské
+prehľady, ICS a notifikácie sú v produkcii nedostupné.
 
-Produkčné rezervácie, živá dostupnosť, autentifikácia, správa zdrojov/rolí,
-ICS a notifikácie sú **nedostupné**, kým neexistujú schválené integrácie a
-nie je zmenená požiadavka na nulové API požiadavky. Demo sa nesmie nasadiť
-ako skutočný rezervačný systém. Server musí pri budúcej integrácii vynucovať
-oprávnenia, kolízie a business pravidlá; frontendové guardy ich nenahrádzajú.
-
-Otvorené zmluvy sú v [backend-contract-todo.md](docs/backend-contract-todo.md),
-postup v [implementation-plan.md](docs/implementation-plan.md) a výsledky
-v [verification.md](docs/verification.md).
+Zmluvy sú v dokumentácii [prihlásenia](docs/auth-api.md),
+[katalógu](docs/catalog-api.md), [rezervácií](docs/reservations-api.md)
+a [účtov](docs/accounts-api.md).
 
 ## Overenie
 
@@ -111,7 +112,7 @@ mysql smartlab < database/mysql/tests.sql  # testy kolízií, menia údaje
 
 E2E automaticky spustí lokálny statický náhľad a samostatný demo dev server.
 Testy overujú rezerváciu, konflikt so zachovaním formulára, rozhodnutie,
-guardy, verejné HTML bez JS, mobilné menu, šírky 375/800/1440 px a nulové
-runtime fetch/XHR alebo externé assety v produkcii. Všetky časy sa zobrazujú
-v Europe/Bratislava. Neexistujúca a dvojznačná hodina pri zmene času je
-odmietnutá s vysvetlením namiesto tichej konverzie.
+guardy, verejné HTML bez JS, mobilné menu a šírky 375/800/1440 px. Produkčné
+scenáre simulujú backend cez Playwright a kontrolujú, že fetch/XHR smeruje iba
+pod `/api` na tej istej doméne. Rezervácie odosielajú lokálny čas Europe/Bratislava.
+Formulár odmietne neexistujúcu alebo dvojznačnú hodinu pri zmene času.

@@ -5,6 +5,7 @@ import {
   FrontendAvailabilityInterval,
   FrontendContentEntry,
   FrontendDecision,
+  FrontendRequestUpdate,
   FrontendReservation,
   FrontendReservationDraft,
   UiContentKind,
@@ -42,7 +43,8 @@ export class ProductionPortalProvider extends PortalProvider {
   cancelReservation(
     _id: string,
     _ownerId: string,
-  ): Observable<FrontendReservation> {
+    _reason: string,
+  ): Observable<FrontendRequestUpdate> {
     return this.unavailable();
   }
   createAccess(
@@ -54,10 +56,10 @@ export class ProductionPortalProvider extends PortalProvider {
   decide(
     _decision: FrontendDecision,
     _role: UiRole,
-  ): Observable<FrontendReservation | FrontendAccessRequest> {
+  ): Observable<FrontendRequestUpdate> {
     return this.unavailable();
   }
-  private unavailable(): Observable<never> {
+  protected unavailable(): Observable<never> {
     return throwError(() => new FrontendOperationError("unavailable"));
   }
 }

@@ -2,9 +2,7 @@
   <div class="wrap">
     <p class="eyebrow">VÁŠ PRIESTOR NA TVORENIE</p>
     <h1>Nová rezervácia</h1>
-    <p class="lead">
-      Vyberte zdroj a čas. Rezervácia v tomto režime je iba lokálna ukážka.
-    </p>
+    <p class="lead">Vyberte priestor alebo vybavenie a čas rezervácie.</p>
   </div>
 </section>
 <section
@@ -13,12 +11,19 @@
     resources: resources$ | async,
     busy: busy$ | async,
     error: error$ | async,
+    loadError: loadError$ | async,
     notice: notice$ | async,
     createdId: createdId$ | async,
     changes: changes$ | async,
   } as vm"
 >
   <a class="back-link" routerLink="/rezervacie">← Moje rezervácie</a>
+  <sl-state
+    *ngIf="vm.loadError"
+    title="Načítanie zlyhalo"
+    [message]="vm.loadError"
+    [error]="true"
+  ></sl-state>
   <div class="form-layout">
     <form [formGroup]="formGroup" (ngSubmit)="review()" class="form-card">
       <mat-form-field
@@ -67,11 +72,10 @@
           matInput
           formControlName="purpose"
           rows="4"
-          maxlength="1000"
+          maxlength="200"
         ></textarea
-        ><mat-hint>Demo pole; skutočný rozsah určí backend.</mat-hint
         ><mat-error
-          >Zadajte účel, najviac 1 000 znakov.</mat-error
+          >Zadajte účel, najviac 200 znakov.</mat-error
         ></mat-form-field
       ><button
         mat-flat-button
@@ -92,7 +96,7 @@
         class="text-link"
         routerLink="/obsadenost"
         [queryParams]="{ resource: vm.changes?.value?.resourceId }"
-        >Pozrieť demo obsadenosť →</a
+        >Pozrieť obsadenosť →</a
       >
       <div *ngIf="summary as draft" class="summary-card">
         <h2>Zhrnutie požiadavky</h2>
@@ -105,7 +109,7 @@
           (click)="submit()"
           [disabled]="vm.busy || !!vm.createdId"
         >
-          {{ vm.busy ? "Spracúva sa…" : "Vytvoriť demo rezerváciu" }}
+          {{ vm.busy ? "Spracúva sa…" : submitLabel }}
         </button>
       </div>
     </aside>
@@ -116,10 +120,7 @@
     [message]="vm.error"
     [error]="true"
   ></sl-state
-  ><sl-state
-    *ngIf="vm.notice"
-    title="Hotovo v lokálnom deme"
-    [message]="vm.notice"
+  ><sl-state *ngIf="vm.notice" title="Rezervácia prijatá" [message]="vm.notice"
     ><a mat-stroked-button routerLink="/rezervacie"
       >Moje rezervácie →</a
     ></sl-state

@@ -91,6 +91,7 @@ export class DemoPortalProvider extends PortalProvider {
   cancelReservation(
     id: string,
     ownerId: string,
+    reason = "",
   ): Observable<FrontendReservation> {
     return defer(() => {
       const item = this.bookings.find((r) => r.id === id);
@@ -99,9 +100,14 @@ export class DemoPortalProvider extends PortalProvider {
       const updated = {
         ...item,
         status: UiRequestStatus.Cancelled,
+        reason,
         history: [
           ...item.history,
-          { status: UiRequestStatus.Cancelled, at: new Date().toISOString() },
+          {
+            status: UiRequestStatus.Cancelled,
+            at: new Date().toISOString(),
+            reason,
+          },
         ],
       };
       this.bookings = this.bookings.map((r) => (r.id === id ? updated : r));

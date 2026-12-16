@@ -5,6 +5,7 @@ import { MatDialog } from "@angular/material/dialog";
 import { ErrorStateMatcher } from "@angular/material/core";
 import { FormControl } from "@angular/forms";
 import { BehaviorSubject, combineLatest, filter, map, of, tap } from "rxjs";
+import { PORTAL_CONFIG } from "../../../config/portal.config";
 import { SeoService } from "../../../core/seo/seo.service";
 import {
   FrontendDecision,
@@ -36,6 +37,7 @@ export class ManagementComponent {
   private readonly store = inject(Store);
   private readonly route = inject(ActivatedRoute);
   private readonly dialog = inject(MatDialog);
+  readonly config = inject(PORTAL_CONFIG);
   readonly labels = STATUS_LABELS;
   readonly statuses = Object.entries(STATUS_LABELS);
   readonly approved = UiRequestStatus.Approved;
@@ -89,7 +91,11 @@ export class ManagementComponent {
         (q) =>
           (!f.status || q.item.status === f.status) &&
           (!f.resource ||
-            (q.kind === "reservation" && q.item.resourceId === f.resource)) &&
+            (q.kind === "reservation" &&
+              (q.item.resourceId === f.resource ||
+                q.item.items?.some(
+                  (item) => item.resourceId === f.resource,
+                )))) &&
           (!f.date || (q.kind === "reservation" && q.item.date === f.date)),
       );
     }),
@@ -118,12 +124,13 @@ export class ManagementComponent {
   constructor() {
     inject(SeoService).update({
       title: "Administrácia",
-      description: "Lokálna demo správa rezervácií a prístupových žiadostí.",
+      description: "Správa pridelených rezervácií.",
       path: "/administracia",
       private: true,
     });
     this.store.dispatch(W.clearOperation());
-    this.store.dispatch(W.loadWorkspace({ scope: "management" }));
+    if (this.config.demo || this.route.snapshot.data["page"] === "queue")
+      this.store.dispatch(W.loadWorkspace({ scope: "management" }));
   }
   setFilter(key: "status" | "resource" | "date", value: string): void {
     this.filters$.next({ ...this.filters$.value, [key]: value });
@@ -139,8 +146,7 @@ export class ManagementComponent {
     this.decision$ = this.dialog
       .open(ConfirmDialogComponent, {
         data: {
-          title: "Potvrdiť demo rozhodnutie?",
-          message: "Rozhodnutie sa uloží iba v tejto lokálnej relácii.",
+          title: "Potvrdiť rozhodnutie?",
         },
       })
       .afterClosed()

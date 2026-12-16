@@ -47,7 +47,10 @@ describe("Effecty bez odpovede", () => {
   };
   const cases = [
     { action: A.createBooking({ draft }), effect: "createBooking$" as const },
-    { action: A.cancelBooking({ id: "r1" }), effect: "cancel$" as const },
+    {
+      action: A.cancelBooking({ id: "r1", reason: "Zmena plánu" }),
+      effect: "cancel$" as const,
+    },
     {
       action: A.createAccess({ draft: { purpose: "Projekt" } }),
       effect: "access$" as const,
