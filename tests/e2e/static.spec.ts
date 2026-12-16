@@ -46,7 +46,11 @@ test("produkcia volá iba /api na vlastnej doméne a nedá sa prepnúť na demo"
     localStorage.setItem("role", "admin");
     localStorage.setItem("demo", "true");
   });
+  const restored = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/auth/me",
+  );
   await page.goto(`${origin}/domov?demo=true`);
+  await restored;
   for (const path of [
     "aktuality",
     "projekty",
@@ -58,8 +62,18 @@ test("produkcia volá iba /api na vlastnej doméne a nedá sa prepnúť na demo"
     "prihlasenie",
     "administracia/prihlasenie",
   ]) {
+    const catalogResponses =
+      path === "priestory-a-vybavenie"
+        ? ["/api/spaces", "/api/equipment"].map((endpoint) =>
+            page.waitForResponse(
+              (response) => new URL(response.url()).pathname === endpoint,
+            ),
+          )
+        : [];
     await page.locator(`a[href="/${path}"]`).first().click();
+    await expect(page).toHaveURL(`${origin}/${path}`);
     await expect(page.locator("h1")).toBeVisible();
+    await Promise.all(catalogResponses);
   }
   await expect(
     page.getByRole("button", { name: "Prihlásiť sa" }),
