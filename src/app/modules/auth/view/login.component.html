@@ -6,26 +6,65 @@
       {{
         management
           ? "Pre správcu a administrátora."
-          : "Rezervácie a žiadosti o prístup na jednom mieste."
+          : "Vytvárajte a spravujte svoje rezervácie."
       }}
     </p>
   </div>
 </section>
-<section class="wrap section login-panel">
+<section
+  class="wrap section login-panel"
+  *ngIf="{
+    ready: ready$ | async,
+    busy: busy$ | async,
+    error: error$ | async,
+    denied: denied$ | async,
+  } as vm"
+>
   <sl-state
-    *ngIf="denied"
+    *ngIf="demoDenied || (!config.demo && vm.denied)"
     title="Nemáte oprávnenie"
-    message="Vaša aktuálna demo rola nemá prístup do tejto časti."
+    message="Vaša aktuálna rola nemá prístup do tejto časti."
     [error]="true"
-  ></sl-state
-  ><sl-state
+  ></sl-state>
+  <form
     *ngIf="!config.demo"
-    title="Prihlásenie zatiaľ nie je dostupné"
-    message="Táto statická verzia nie je pripojená k prihlasovaciemu systému. Rezervácie a žiadosti sa neodosielajú."
-    ><a mat-stroked-button routerLink="/priestory-a-vybavenie"
-      >Prezrieť verejný katalóg ↗</a
-    ></sl-state
-  ><mat-card *ngIf="config.demo" appearance="outlined"
+    [formGroup]="formGroup"
+    (ngSubmit)="submit()"
+    class="form-card"
+  >
+    <mat-form-field>
+      <mat-label>E-mail</mat-label>
+      <input
+        matInput
+        type="email"
+        autocomplete="username"
+        [formControl]="formGroup.controls.email"
+        required
+      />
+      <mat-error>Zadajte platnú e-mailovú adresu.</mat-error>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Heslo</mat-label>
+      <input
+        matInput
+        type="password"
+        autocomplete="current-password"
+        [formControl]="formGroup.controls.password"
+        required
+      />
+      <mat-error>Zadajte heslo.</mat-error>
+    </mat-form-field>
+    <sl-state
+      *ngIf="vm.error && !vm.denied"
+      title="Prihlásenie zlyhalo"
+      [message]="vm.error"
+      [error]="true"
+    ></sl-state>
+    <button mat-flat-button type="submit" [disabled]="!vm.ready || vm.busy">
+      Prihlásiť sa
+    </button>
+  </form>
+  <mat-card *ngIf="config.demo" appearance="outlined"
     ><mat-card-content
       ><span class="badge">LOKÁLNE DEMO</span>
       <h2>Vyskúšajte si používateľskú rolu</h2>

@@ -14,16 +14,31 @@ test("verejný obsah má HTML bez JavaScriptu", async ({ browser }) => {
   }
   await context.close();
 });
-test("produkcia nemá runtime API ani externé assety a nedá sa prepnúť na demo", async ({
+test("produkcia volá iba /api na vlastnej doméne a nedá sa prepnúť na demo", async ({
   page,
 }) => {
+  const apiRequests: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    apiRequests.push(path);
+    if (path === "/api/auth/me") {
+      await route.fulfill({
+        status: 401,
+        json: { error: { code: "UNAUTHENTICATED" } },
+      });
+    } else {
+      await route.fulfill({ json: { data: [] } });
+    }
+  });
   const forbidden: string[] = [];
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("request", (r) => {
+    const url = new URL(r.url());
     if (
-      ["fetch", "xhr"].includes(r.resourceType()) ||
-      new URL(r.url()).origin !== origin
+      url.origin !== origin ||
+      (["fetch", "xhr"].includes(r.resourceType()) &&
+        !url.pathname.startsWith("/api/"))
     )
       forbidden.push(r.url());
   });
@@ -47,11 +62,14 @@ test("produkcia nemá runtime API ani externé assety a nedá sa prepnúť na de
     await expect(page.locator("h1")).toBeVisible();
   }
   await expect(
-    page.getByText("Prihlásenie zatiaľ nie je dostupné"),
+    page.getByRole("button", { name: "Prihlásiť sa" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Pokračovať ako/ }),
   ).toHaveCount(0);
+  expect(apiRequests).toEqual(
+    expect.arrayContaining(["/api/auth/me", "/api/spaces", "/api/equipment"]),
+  );
   expect(forbidden).toEqual([]);
   expect(errors).toEqual([]);
 });

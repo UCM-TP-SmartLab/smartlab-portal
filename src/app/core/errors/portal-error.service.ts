@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from "@angular/common/http";
 import { Injectable } from "@angular/core";
 import { FrontendOperationError } from "../data/portal-provider";
 @Injectable({ providedIn: "root" })
@@ -15,6 +16,14 @@ export class PortalErrorService {
         invalid: "Skontrolujte zadané údaje a aktuálny stav žiadosti.",
       };
       return messages[error.code];
+    }
+    if (error instanceof HttpErrorResponse) {
+      const message: unknown = error.error?.error?.message;
+      if (typeof message === "string" && message.trim()) return message;
+      if (error.status === 401) return "Prihláste sa a skúste to znova.";
+      if (error.status === 403) return "Na túto operáciu nemáte oprávnenie.";
+      if (error.status === 0 || error.status >= 500)
+        return "Spojenie so serverom nie je dostupné. Skúste to znova.";
     }
     return "Údaje sa nepodarilo spracovať. Skúste to znova.";
   }

@@ -10,10 +10,12 @@ import {
   FrontendAccessDraft,
   FrontendAccessRequest,
   FrontendDecision,
+  FrontendRequestUpdate,
   FrontendReservation,
   FrontendReservationDraft,
   FrontendResource,
 } from "../../../data/frontend.models";
+import { loggedOut } from "../../../store/session/session.store";
 export const loadWorkspace = createAction(
   "[Pracovný priestor] Načítať",
   props<{ scope: "mine" | "management" }>(),
@@ -40,11 +42,11 @@ export const bookingCreated = createAction(
 );
 export const cancelBooking = createAction(
   "[Rezervácie] Zrušiť",
-  props<{ id: string }>(),
+  props<{ id: string; reason: string }>(),
 );
 export const bookingCancelled = createAction(
   "[Rezervácie] Zrušená",
-  props<{ booking: FrontendReservation }>(),
+  props<{ booking: FrontendRequestUpdate }>(),
 );
 export const createAccess = createAction(
   "[Prístup] Vytvoriť",
@@ -62,7 +64,7 @@ export const decisionMade = createAction(
   "[Správa] Rozhodnuté",
   props<{
     kind: "reservation" | "access";
-    item: FrontendReservation | FrontendAccessRequest;
+    item: FrontendRequestUpdate;
   }>(),
 );
 export const operationFailed = createAction(
@@ -101,8 +103,24 @@ const busy = (s: WorkspaceState) => ({
   notice: null,
   createdId: null,
 });
+function applyUpdate<T extends FrontendReservation | FrontendAccessRequest>(
+  item: T,
+  update: FrontendRequestUpdate,
+): T {
+  return {
+    ...item,
+    status: update.status,
+    reason: update.reason,
+    history:
+      update.history ??
+      (update.historyEntry
+        ? [...item.history, update.historyEntry]
+        : item.history),
+  };
+}
 export const workspaceReducer = createReducer(
   initialWorkspace,
+  on(loggedOut, () => initialWorkspace),
   on(loadWorkspace, (s) => ({ ...s, loading: true, loadError: null })),
   on(workspaceLoaded, (s, data) => ({
     ...s,
@@ -121,14 +139,16 @@ export const workspaceReducer = createReducer(
     ...s,
     bookings: [...s.bookings.filter((b) => b.id !== booking.id), booking],
     busy: false,
-    notice: "Demo rezervácia bola vytvorená iba v tejto relácii.",
+    notice: "Rezervácia bola vytvorená.",
     createdId: booking.id,
   })),
   on(bookingCancelled, (s, { booking }) => ({
     ...s,
-    bookings: s.bookings.map((b) => (b.id === booking.id ? booking : b)),
+    bookings: s.bookings.map((b) =>
+      b.id === booking.id ? applyUpdate(b, booking) : b,
+    ),
     busy: false,
-    notice: "Demo rezervácia bola zrušená.",
+    notice: "Rezervácia bola zrušená.",
   })),
   on(accessCreated, (s, { request }) => ({
     ...s,
@@ -141,16 +161,14 @@ export const workspaceReducer = createReducer(
     ...s,
     bookings:
       kind === "reservation"
-        ? s.bookings.map((b) =>
-            b.id === item.id ? (item as FrontendReservation) : b,
-          )
+        ? s.bookings.map((b) => (b.id === item.id ? applyUpdate(b, item) : b))
         : s.bookings,
     access:
       kind === "access"
-        ? s.access.map((a) => (a.id === item.id ? item : a))
+        ? s.access.map((a) => (a.id === item.id ? applyUpdate(a, item) : a))
         : s.access,
     busy: false,
-    notice: "Demo rozhodnutie bolo uložené v tejto relácii.",
+    notice: "Rozhodnutie bolo uložené.",
   })),
   on(operationFailed, (s, { error }) => ({ ...s, error, busy: false })),
   on(clearOperation, (s) => ({

@@ -1,8 +1,24 @@
 <h2 mat-dialog-title>{{ data.title }}</h2>
-<mat-dialog-content>{{ data.message }}</mat-dialog-content
+<mat-dialog-content>
+  <p *ngIf="data.message">{{ data.message }}</p>
+  <mat-form-field *ngIf="data.requireReason">
+    <mat-label>Dôvod zrušenia</mat-label>
+    <textarea
+      matInput
+      [formControl]="reason"
+      rows="3"
+      maxlength="1000"
+      required
+    ></textarea>
+    <mat-error>Uveďte dôvod zrušenia.</mat-error>
+  </mat-form-field> </mat-dialog-content
 ><mat-dialog-actions align="end"
   ><button mat-button [mat-dialog-close]="false">Späť</button
-  ><button mat-flat-button [mat-dialog-close]="true">
+  ><button
+    mat-flat-button
+    [mat-dialog-close]="data.requireReason ? reason.value : true"
+    [disabled]="data.requireReason && reason.invalid"
+  >
     Potvrdiť
   </button></mat-dialog-actions
 >

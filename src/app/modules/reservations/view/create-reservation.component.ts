@@ -2,6 +2,7 @@ import { Component, inject } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
 import { Store } from "@ngrx/store";
 import { map, startWith } from "rxjs";
+import { PORTAL_CONFIG } from "../../../config/portal.config";
 import { SeoService } from "../../../core/seo/seo.service";
 import { FrontendReservationDraft } from "../../../data/frontend.models";
 import {
@@ -18,6 +19,10 @@ import * as W from "../../workspace/store/workspace.store";
 export class CreateReservationComponent {
   private readonly store = inject(Store);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
+  readonly config = inject(PORTAL_CONFIG);
+  readonly submitLabel = this.config.demo
+    ? "Vytvoriť demo rezerváciu"
+    : "Vytvoriť rezerváciu";
   readonly formGroup = inject(ReservationFormFactory).create(
     this.params.get("resource") || "",
   );
@@ -25,6 +30,7 @@ export class CreateReservationComponent {
   readonly resources$ = this.store.select(W.selectWorkspaceResources);
   readonly busy$ = this.store.select(W.selectBusy);
   readonly error$ = this.store.select(W.selectError);
+  readonly loadError$ = this.store.select(W.selectLoadError);
   readonly notice$ = this.store.select(W.selectNotice);
   readonly createdId$ = this.store.select(W.selectCreatedId);
   summary: FrontendReservationDraft | null = null;
@@ -39,7 +45,7 @@ export class CreateReservationComponent {
   constructor() {
     inject(SeoService).update({
       title: "Nová rezervácia",
-      description: "Vytvorenie demo rezervácie.",
+      description: "Vytvorenie rezervácie.",
       path: "/rezervacie/nova",
       private: true,
     });

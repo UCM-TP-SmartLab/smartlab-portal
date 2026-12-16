@@ -16,21 +16,21 @@
   } as vm"
   ><section class="page-heading">
     <div class="wrap">
-      <p class="eyebrow">SPRÁVA SMARTLABU · DEMO</p>
+      <p class="eyebrow">SPRÁVA SMARTLABU</p>
       <h1>{{ vm.pageTitle }}</h1>
-      <p class="lead">Rozhodnutia a prehľad v aktuálnej lokálnej relácii.</p>
+      <p class="lead">Prehľad pridelených rezervácií a rozhodnutí.</p>
     </div>
   </section>
   <section class="wrap section">
     <nav class="actions" aria-label="Správcovská navigácia">
       <a mat-stroked-button routerLink="/administracia">Žiadosti</a
       ><a
-        *ngIf="vm.role === admin"
+        *ngIf="config.demo && vm.role === admin"
         mat-stroked-button
         routerLink="/administracia/zdroje"
         >Zdroje</a
       ><a
-        *ngIf="vm.role === admin"
+        *ngIf="config.demo && vm.role === admin"
         mat-stroked-button
         routerLink="/administracia/roly"
         >Roly</a
@@ -104,7 +104,7 @@
         ><sl-state
           *ngIf="!vm.loading && !vm.queue?.length"
           title="Žiadne žiadosti vo výbere"
-          message="Zmeňte filtre alebo najskôr vytvorte žiadosť v študentskom deme."
+          message="Zmeňte filtre alebo skontrolujte nové žiadosti neskôr."
         ></sl-state></ng-container
       ><ng-template #detail
         ><a class="back-link" routerLink="/administracia">← Fronta žiadostí</a>
@@ -113,19 +113,18 @@
           <span class="badge" [attr.data-status]="request.item.status">{{
             labels[request.item.status]
           }}</span>
-          <p>Demo žiadateľ: {{ request.item.ownerId }}</p>
+          <p>Žiadateľ: {{ request.item.ownerId }}</p>
           <ng-container *ngIf="request.kind === 'reservation'"
             ><p>
               {{ request.item.startUtc | instant }} –
               {{ request.item.endUtc | instant }}
             </p>
-            <p>
+            <p *ngFor="let resource of request.item.items">
+              {{ resource.name }} · {{ resource.quantity }} ks
+            </p>
+            <p *ngIf="!request.item.items">
               Zdroj: {{ request.item.resourceId }} · Počet:
               {{ request.item.quantity }}
-            </p>
-            <p class="notice">
-              Dostupnosť a kolízie v tejto verzii posudzuje iba lokálny demo
-              provider.
             </p></ng-container
           >
           <p *ngIf="request.item.reason">Dôvod: {{ request.item.reason }}</p>
@@ -165,7 +164,7 @@
             title="Žiadosť sa nenašla"
             message="Nie je súčasťou aktuálnej relácie."
           ></sl-state></ng-template></ng-template></ng-container
-    ><ng-container *ngIf="vm.page === 'resources'"
+    ><ng-container *ngIf="config.demo && vm.page === 'resources'"
       ><p class="notice">
         Demo prehľad. Úpravy a mazanie zdrojov vyžadujú potvrdené API.
       </p>
@@ -182,7 +181,7 @@
           </p></mat-card-content
         ></mat-card
       ></ng-container
-    ><ng-container *ngIf="vm.page === 'roles'"
+    ><ng-container *ngIf="config.demo && vm.page === 'roles'"
       ><p class="notice">
         Pracovné UI roly. Priraďovanie rolí nie je dostupné bez schváleného API.
       </p>
@@ -191,5 +190,8 @@
         ><span>{{ roleLabels[user.role] }}</span>
       </div></ng-container
     >
-  </section></ng-container
->
+    <sl-state
+      *ngIf="!config.demo && vm.page !== 'queue'"
+      title="Prehľad zatiaľ nie je dostupný"
+    ></sl-state></section
+></ng-container>

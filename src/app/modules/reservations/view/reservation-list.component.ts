@@ -3,6 +3,7 @@ import { ActivatedRoute } from "@angular/router";
 import { MatDialog } from "@angular/material/dialog";
 import { Store } from "@ngrx/store";
 import { BehaviorSubject, combineLatest, filter, map, of, tap } from "rxjs";
+import { PORTAL_CONFIG } from "../../../config/portal.config";
 import { SeoService } from "../../../core/seo/seo.service";
 import { PermissionPolicyService } from "../../../core/auth/permission-policy.service";
 import { STATUS_LABELS } from "../../../data/frontend.models";
@@ -19,6 +20,7 @@ export class ReservationListComponent {
   private readonly dialog = inject(MatDialog);
   private readonly policy = inject(PermissionPolicyService);
   private readonly route = inject(ActivatedRoute);
+  readonly config = inject(PORTAL_CONFIG);
   readonly labels = STATUS_LABELS;
   readonly statuses = Object.entries(STATUS_LABELS);
   readonly resources$ = this.store.select(W.selectWorkspaceResources);
@@ -43,7 +45,9 @@ export class ReservationListComponent {
           (b) =>
             b.ownerId === session.id &&
             (!f.status || b.status === f.status) &&
-            (!f.resource || b.resourceId === f.resource) &&
+            (!f.resource ||
+              b.resourceId === f.resource ||
+              b.items?.some((item) => item.resourceId === f.resource)) &&
             (!f.date || b.date === f.date),
         )
         .map((b) => ({ ...b, cancellable: this.policy.canCancel(session, b) })),
@@ -53,11 +57,11 @@ export class ReservationListComponent {
   readonly detail$ = combineLatest([this.bookings$, this.detailId$]).pipe(
     map(([items, id]) => items.find((i) => i.id === id) || null),
   );
-  cancel$ = of(false);
+  cancel$ = of<string | null>(null);
   constructor() {
     inject(SeoService).update({
       title: "Moje rezervácie",
-      description: "Prehľad vlastných demo rezervácií.",
+      description: "Prehľad vlastných rezervácií.",
       path: "/rezervacie",
       private: true,
     });
@@ -69,16 +73,25 @@ export class ReservationListComponent {
   }
   cancel(id: string): void {
     this.cancel$ = this.dialog
-      .open(ConfirmDialogComponent, {
+      .open<
+        ConfirmDialogComponent,
+        { title: string; requireReason: boolean },
+        string
+      >(ConfirmDialogComponent, {
         data: {
-          title: "Zrušiť demo rezerváciu?",
-          message: "Táto zmena sa týka iba lokálnej demo relácie.",
+          title: "Zrušiť rezerváciu?",
+          requireReason: true,
         },
       })
       .afterClosed()
       .pipe(
-        filter((confirmed: boolean) => confirmed === true),
-        tap(() => this.store.dispatch(W.cancelBooking({ id }))),
+        filter(
+          (reason): reason is string =>
+            typeof reason === "string" && !!reason.trim(),
+        ),
+        tap((reason) =>
+          this.store.dispatch(W.cancelBooking({ id, reason: reason.trim() })),
+        ),
       );
   }
 }

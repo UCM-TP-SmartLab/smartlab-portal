@@ -24,9 +24,7 @@ test("vytvorenie, konflikt a správcovské rozhodnutie v jednej relácii", async
   page.on("pageerror", (e) => errors.push(e.message));
   await student(page);
   await booking(page, "Prvý projekt");
-  await expect(
-    page.getByText("Demo rezervácia bola vytvorená iba v tejto relácii."),
-  ).toBeVisible();
+  await expect(page.getByText("Rezervácia bola vytvorená.")).toBeVisible();
   await page.getByRole("link", { name: "Moje rezervácie →" }).click();
   await booking(page, "Druhý projekt");
   await expect(
@@ -41,9 +39,7 @@ test("vytvorenie, konflikt a správcovské rozhodnutie v jednej relácii", async
   await page.getByRole("link", { name: "Prvý projekt" }).click();
   await page.getByRole("button", { name: "Potvrdiť rozhodnutie" }).click();
   await page.getByRole("button", { name: "Potvrdiť", exact: true }).click();
-  await expect(
-    page.getByText("Demo rozhodnutie bolo uložené v tejto relácii."),
-  ).toBeVisible();
+  await expect(page.getByText("Rozhodnutie bolo uložené.")).toBeVisible();
   expect(errors).toEqual([]);
 });
 test("študent neprejde do správy a obnovenie vymaže reláciu", async ({

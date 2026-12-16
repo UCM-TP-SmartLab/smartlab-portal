@@ -11,14 +11,11 @@ for (const route of routes) {
   assert.doesNotMatch(html, /https:\/\/fonts\.(googleapis|gstatic)\.com/);
 }
 const home = readFileSync(`${root}/domov/index.html`, "utf8");
-for (const text of [
-  "SmartLab",
-  "Požiadať o prístup",
-  "Rezervovať miestnosť",
-  "Pozrieť obsadenosť",
-])
+for (const text of ["SmartLab", "Rezervovať miestnosť", "Pozrieť obsadenosť"])
   assert.ok(home.includes(text), text);
+assert.doesNotMatch(home, /href="\/ziadosti-o-pristup"/);
 assert.ok(existsSync(`${root}/404.html`));
+assert.ok(existsSync(`${root}/index.csr.html`));
 console.log(
   `Statický výstup: ${routes.length} ciest s HTML, titulkom a obsahom.`,
 );

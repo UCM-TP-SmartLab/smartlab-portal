@@ -1,3 +1,6 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { csrfInterceptor } from "./core/auth/csrf.interceptor";
+import { SessionEffects } from "./store/session/session.effects";
 import { NgModule } from "@angular/core";
 import { BrowserModule } from "@angular/platform-browser";
 import { NoopAnimationsModule } from "@angular/platform-browser/animations";
@@ -16,9 +19,10 @@ import { sessionReducer } from "./store/session/session.store";
     CoreModule,
     SharedModule,
     StoreModule.forRoot({ session: sessionReducer }),
-    EffectsModule.forRoot([]),
+    EffectsModule.forRoot([SessionEffects]),
     AppRoutingModule,
   ],
+  providers: [provideHttpClient(withInterceptors([csrfInterceptor]))],
   bootstrap: [AppComponent],
 })
 export class AppModule {}

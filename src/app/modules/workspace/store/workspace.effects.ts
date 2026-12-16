@@ -18,15 +18,10 @@ import {
 } from "../../../core/data/portal-provider";
 import { PortalErrorService } from "../../../core/errors/portal-error.service";
 import { PermissionPolicyService } from "../../../core/auth/permission-policy.service";
-import {
-  FrontendAccessRequest,
-  FrontendReservation,
-} from "../../../data/frontend.models";
+import { FrontendRequestUpdate } from "../../../data/frontend.models";
 import { selectSession } from "../../../store/session/session.store";
 import * as A from "./workspace.store";
-export function requireResponse<
-  T extends FrontendReservation | FrontendAccessRequest,
->(value: T): T {
+export function requireResponse<T extends FrontendRequestUpdate>(value: T): T {
   if (!value?.id) throw new FrontendOperationError("invalid-response");
   return value;
 }
@@ -91,8 +86,8 @@ export class WorkspaceEffects {
     this.actions$.pipe(
       ofType(A.cancelBooking),
       withLatestFrom(this.session$),
-      exhaustMap(([{ id }, session]) =>
-        this.provider.cancelReservation(id, session.id).pipe(
+      exhaustMap(([{ id, reason }, session]) =>
+        this.provider.cancelReservation(id, session.id, reason).pipe(
           throwIfEmpty(() => new FrontendOperationError("invalid-response")),
           delay(150),
           map((value) =>

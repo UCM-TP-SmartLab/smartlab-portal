@@ -6,6 +6,7 @@ import {
   FrontendAvailabilityInterval,
   FrontendContentEntry,
   FrontendDecision,
+  FrontendRequestUpdate,
   FrontendReservation,
   FrontendReservationDraft,
   FrontendResource,
@@ -34,7 +35,8 @@ export abstract class PortalProvider {
   abstract cancelReservation(
     id: string,
     ownerId: string,
-  ): Observable<FrontendReservation>;
+    reason: string,
+  ): Observable<FrontendRequestUpdate>;
   abstract createAccess(
     draft: FrontendAccessDraft,
     ownerId: string,
@@ -42,7 +44,7 @@ export abstract class PortalProvider {
   abstract decide(
     decision: FrontendDecision,
     role: UiRole,
-  ): Observable<FrontendReservation | FrontendAccessRequest>;
+  ): Observable<FrontendRequestUpdate>;
 }
 export const PORTAL_PROVIDER = new InjectionToken<PortalProvider>(
   "PORTAL_PROVIDER",

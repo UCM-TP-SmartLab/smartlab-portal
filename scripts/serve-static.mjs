@@ -27,15 +27,15 @@ createServer((req, res) => {
       file = resolve(file, "index.html");
     const asset = !!extname(pathname);
     const exists = existsSync(file);
-    const protectedRoute =
-      /^\/(administracia|rezervacie|ziadosti-o-pristup)(\/|$)/.test(pathname);
-    if (!exists)
-      file = resolve(
-        root,
-        !asset && protectedRoute ? "index.csr.html" : "404.html",
-      );
+    const clientRoute =
+      /^\/(?:administracia|rezervacie|ziadosti-o-pristup)(?:\/|$)/.test(
+        pathname,
+      ) || /^\/priestory-a-vybavenie\/[^/]+\/?$/.test(pathname);
+    const fallback =
+      !asset && clientRoute && existsSync(resolve(root, "index.csr.html"));
+    if (!exists) file = resolve(root, fallback ? "index.csr.html" : "404.html");
     if (!existsSync(file)) file = resolve(root, "404.html");
-    res.writeHead(exists ? 200 : 404, {
+    res.writeHead(exists || fallback ? 200 : 404, {
       "Content-Type": mime[extname(file)] || "application/octet-stream",
       "Cache-Control": "no-store",
     });

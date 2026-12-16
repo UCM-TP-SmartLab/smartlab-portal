@@ -1,6 +1,7 @@
 import { Component, inject } from "@angular/core";
 import { Store } from "@ngrx/store";
 import { combineLatest, map } from "rxjs";
+import { PORTAL_CONFIG } from "../../../config/portal.config";
 import { SeoService } from "../../../core/seo/seo.service";
 import { STATUS_LABELS } from "../../../data/frontend.models";
 import { selectSession } from "../../../store/session/session.store";
@@ -13,6 +14,7 @@ import * as W from "../../workspace/store/workspace.store";
 })
 export class AccessRequestsComponent {
   private readonly store = inject(Store);
+  readonly config = inject(PORTAL_CONFIG);
   readonly formGroup = inject(AccessFormFactory).create();
   readonly labels = STATUS_LABELS;
   readonly busy$ = this.store.select(W.selectBusy);
@@ -34,7 +36,8 @@ export class AccessRequestsComponent {
       private: true,
     });
     this.store.dispatch(W.clearOperation());
-    this.store.dispatch(W.loadWorkspace({ scope: "mine" }));
+    if (this.config.demo)
+      this.store.dispatch(W.loadWorkspace({ scope: "mine" }));
   }
   submit(): void {
     this.formGroup.markAllAsTouched();
