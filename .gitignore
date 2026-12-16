@@ -13,3 +13,5 @@ Thumbs.db
 /test-results/
 /playwright-report/
 /.superpowers/
+# Lokálne heslá a prístupy k hostingu – nikdy necommitovať.
+/.secrets/

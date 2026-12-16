@@ -10,13 +10,22 @@ use RuntimeException;
 
 final class Database
 {
+    /**
+     * Port je potrebný na hostingu, kde databázový server nebeží na
+     * predvolenom porte 3306 (napr. WebSupport: MySQL 8.4 na porte 3317).
+     */
     public static function connect(
         string $host,
         string $dbname,
         string $username,
-        string $password
+        string $password,
+        int $port = 3306
     ): PDO {
-        $dsn = "mysql:host=$host;dbname=$dbname;charset=utf8mb4";
+        if ($port < 1 || $port > 65535) {
+            throw new RuntimeException("Neplatný port databázy.");
+        }
+
+        $dsn = "mysql:host=$host;port=$port;dbname=$dbname;charset=utf8mb4";
 
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

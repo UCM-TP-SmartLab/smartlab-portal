@@ -14,9 +14,15 @@ class Session
     public static function start(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
-            // Zistíme, či komunikácia prebieha cez HTTPS.
-            $isHttps = !empty($_SERVER['HTTPS'])
-                && $_SERVER['HTTPS'] !== 'off';
+            // Zistíme, či komunikácia prebieha cez HTTPS. Na hostingu môže
+            // HTTPS ukončovať proxy pred Apachom (WebSupport: nginx), ktorá
+            // to oznámi hlavičkou X-Forwarded-Proto. Podvrhnutá hlavička
+            // môže nanajvýš zapnúť príznak Secure vlastnej cookie klienta.
+            $isHttps = (!empty($_SERVER['HTTPS'])
+                    && $_SERVER['HTTPS'] !== 'off')
+                || strtolower(
+                    $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''
+                ) === 'https';
 
             // Nastavenie bezpečnostných parametrov session cookie.
             session_set_cookie_params([

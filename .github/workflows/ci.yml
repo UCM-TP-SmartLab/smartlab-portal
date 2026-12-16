@@ -56,6 +56,19 @@ jobs:
           path: dist/smartlab/browser
           retention-days: 7
 
+      # Frontend + PHP API v rozložení pre WebSupport (docs/websupport-nasadenie.md).
+      - name: Zostavenie balíka pre hosting
+        run: bash scripts/package-hosting.sh
+
+      - name: Uloženie balíka pre hosting
+        uses: actions/upload-artifact@v5
+        with:
+          name: hosting-upload
+          path: hosting-upload
+          # .htaccess a .env.example sú skryté súbory, bez toho by v balíku chýbali.
+          include-hidden-files: true
+          retention-days: 7
+
   e2e:
     name: Frontend E2E (Playwright)
     runs-on: ubuntu-24.04
@@ -108,10 +121,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Rovnaká verzia ako v XAMPP.
+      # Rovnaká verzia ako na hostingu WebSupport (štandardne PHP 8.3–8.6).
+      # Lokálny XAMPP má PHP 8.2, kód nepoužíva nič novšie.
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.2"
+          php-version: "8.4"
           coverage: none
 
       - name: Kontrola syntaxe PHP

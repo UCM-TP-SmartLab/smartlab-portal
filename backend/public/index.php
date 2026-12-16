@@ -1,27 +1,48 @@
 <?php
 declare(strict_types=1);
 
+// Koreň backendu (priečinok s app/ a .env). Podporované sú dve rozloženia:
+//   repo:    backend/public/index.php      -> backend/
+//   hosting: <web>/public/api/index.php    -> <web>/  (app/ a .env mimo
+//            verejného priečinka, pozri scripts/package-hosting.sh)
+$backendRoot = null;
+
+foreach ([dirname(__DIR__), dirname(__DIR__, 2)] as $candidate) {
+    if (is_file($candidate . '/app/Core/Router.php')) {
+        $backendRoot = $candidate;
+        break;
+    }
+}
+
+if ($backendRoot === null) {
+    error_log('SmartLab API: priečinok app/ sa nenašiel vedľa ' . __DIR__);
+    http_response_code(500);
+    header('Content-Type: application/json; charset=utf-8');
+    echo '{"error":{"code":"INTERNAL_SERVER_ERROR","message":"Nastala neočakávaná chyba servera."}}';
+    exit;
+}
+
 // Načítanie potrebných tried.
-require_once __DIR__ . '/../app/Core/Router.php';
-require_once __DIR__ . '/../app/Core/Response.php';
-require_once __DIR__ . '/../app/Core/Session.php';
-require_once __DIR__ . '/../app/Core/Auth.php';
-require_once __DIR__ . '/../app/Controllers/AuthController.php';
-require_once __DIR__ . '/../app/Core/Env.php';
-require_once __DIR__ . '/../app/Core/Database.php';
-require_once __DIR__ . '/../app/Repositories/AccountRepository.php';
-require_once __DIR__ . '/../app/Core/Authorization.php';
-require_once __DIR__ . '/../app/Core/Csrf.php';
-require_once __DIR__ . '/../app/Controllers/SpaceController.php';
-require_once __DIR__ . '/../app/Repositories/SpaceRepository.php';
-require_once __DIR__ . '/../app/Repositories/EquipmentRepository.php';
-require_once __DIR__ . '/../app/Controllers/EquipmentController.php';
-require_once __DIR__ . '/../app/Core/AccessGuard.php';
-require_once __DIR__ . '/../app/Repositories/ReservationRepository.php';
-require_once __DIR__ . '/../app/Services/ReservationService.php';
-require_once __DIR__ . '/../app/Controllers/ReservationController.php';
-require_once __DIR__ . '/../app/Services/AccountService.php';
-require_once __DIR__ . '/../app/Controllers/AccountController.php';
+require_once $backendRoot . '/app/Core/Router.php';
+require_once $backendRoot . '/app/Core/Response.php';
+require_once $backendRoot . '/app/Core/Session.php';
+require_once $backendRoot . '/app/Core/Auth.php';
+require_once $backendRoot . '/app/Controllers/AuthController.php';
+require_once $backendRoot . '/app/Core/Env.php';
+require_once $backendRoot . '/app/Core/Database.php';
+require_once $backendRoot . '/app/Repositories/AccountRepository.php';
+require_once $backendRoot . '/app/Core/Authorization.php';
+require_once $backendRoot . '/app/Core/Csrf.php';
+require_once $backendRoot . '/app/Controllers/SpaceController.php';
+require_once $backendRoot . '/app/Repositories/SpaceRepository.php';
+require_once $backendRoot . '/app/Repositories/EquipmentRepository.php';
+require_once $backendRoot . '/app/Controllers/EquipmentController.php';
+require_once $backendRoot . '/app/Core/AccessGuard.php';
+require_once $backendRoot . '/app/Repositories/ReservationRepository.php';
+require_once $backendRoot . '/app/Services/ReservationService.php';
+require_once $backendRoot . '/app/Controllers/ReservationController.php';
+require_once $backendRoot . '/app/Services/AccountService.php';
+require_once $backendRoot . '/app/Controllers/AccountController.php';
 
 use App\Core\Router;
 use App\Core\Response;
@@ -58,7 +79,7 @@ set_exception_handler(function (\Throwable $e): void {
 });
 
 // Načítanie konfigurácie aplikácie.
-Env::load(__DIR__ . '/../.env');
+Env::load($backendRoot . '/.env');
 
 // Povolené adresy frontendovej aplikácie.
 $allowedOrigins = array_filter(
@@ -153,7 +174,9 @@ function createDatabaseConnection(): \PDO
         $_ENV['DB_HOST'],
         $_ENV['DB_NAME'],
         $_ENV['DB_USER'],
-        $_ENV['DB_PASSWORD']
+        $_ENV['DB_PASSWORD'],
+        // Prázdny alebo chýbajúci DB_PORT znamená predvolený port MySQL.
+        (int) (trim($_ENV['DB_PORT'] ?? '') ?: 3306)
     );
 }
 
