@@ -28,22 +28,22 @@ export class HomeComponent {
     {
       number: "01",
       title: "Inovácie",
-      text: "Od odvážnej myšlienky k riešeniu, ktoré má zmysel.",
+      text: "Navrhujeme a overujeme prototypy a pilotné digitálne riešenia.",
     },
     {
       number: "02",
       title: "Spolupráca",
-      text: "Prepájame ľudí, skúsenosti a pohľady na spoločné výzvy.",
+      text: "Spoločné projekty s firmami, samosprávou a akademickými tímami.",
     },
     {
       number: "03",
       title: "Vzdelávanie",
-      text: "Učíme sa skúšaním, tvorbou a zdieľaním poznatkov.",
+      text: "Workshopy, prednášky a projektová výučba zameraná na prax.",
     },
     {
       number: "04",
       title: "Digitálna transformácia",
-      text: "Objavujeme možnosti technológií pre každodenný život.",
+      text: "Metódy a nástroje na modernizáciu procesov a verejných služieb.",
     },
   ];
   constructor() {

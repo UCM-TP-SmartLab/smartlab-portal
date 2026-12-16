@@ -38,4 +38,8 @@ describe("Bratislavský čas", () => {
   });
   it("zobrazí UTC v slovenskom pásme", () =>
     expect(formatInstant("2026-07-15T10:00:00Z")).toContain("12:00"));
+  it("zobrazí kalendárny dátum bez času a posunu", () => {
+    const text = formatInstant("2026-12-04");
+    expect(text).toMatch(/^4\.\s?12\.\s?2026$/);
+  });
 });

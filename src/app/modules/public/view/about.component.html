@@ -1,28 +1,92 @@
 <section class="page-heading">
   <div class="wrap">
-    <p class="eyebrow">OTVORENÍ NOVÝM MOŽNOSTIAM</p>
-    <h1>Tu sa nápady stretávajú.</h1>
+    <p class="eyebrow">SPOLOČNÝ PROJEKT UCM A MESTA TRNAVA</p>
+    <h1>O SmartLabe</h1>
     <p class="lead">
-      SmartLab UCM & Trnava prepája inovácie, spoluprácu, vzdelávanie a
-      digitálnu transformáciu.
+      SmartLab UCM & Trnava je inovačné laboratórium, ktoré prepája
+      univerzitu, samosprávu a odbornú prax pri vzdelávaní, výskume a tvorbe
+      digitálnych riešení.
     </p>
   </div>
 </section>
 <section class="wrap section article">
-  <h2>Priestor pre spoločnú budúcnosť</h2>
+  <h2>Prečo SmartLab vznikol</h2>
   <p>
-    Cieľom portálu je sprístupniť informácie o SmartLabe a uľahčiť orientáciu v
-    jeho projektoch, podujatiach a možnostiach využitia priestorov.
+    SmartLab je spoločnou iniciatívou Univerzity sv. Cyrila a Metoda v Trnave,
+    konkrétne Ústavu počítačových technológií a informatiky Fakulty prírodných
+    vied, a mesta Trnava. Podporuje vzdelávanie, aplikovaný výskum a spoluprácu
+    akademickej sféry s verejným sektorom a praxou.
   </p>
-  <h2>Pre študentov aj spoluprácu</h2>
   <p>
-    Objavujte príležitosti na tvorbu, zdieľanie poznatkov a prepojenie
-    vzdelávania s praxou.
+    Reaguje aj na rastúci dopyt po IT odborníkoch: študijný odbor Informatika
+    patrí podľa Ministerstva školstva, výskumu, vývoja a mládeže SR medzi
+    nedostatkové odbory. SmartLab chce rozvíjať digitálne kompetencie, zvyšovať
+    záujem o štúdium informatiky a vytvárať priestor pre inovácie.
+  </p>
+</section>
+<section class="soft-section">
+  <div class="wrap section">
+    <div class="section-top">
+      <div>
+        <p class="eyebrow">ČO JE SMARTLAB</p>
+        <h2>Inovačný ekosystém pre univerzitu, mesto a prax.</h2>
+      </div>
+    </div>
+    <div class="pillars">
+      <article *ngFor="let item of focus; let i = index">
+        <span class="pillar-number">0{{ i + 1 }} /</span>
+        <h3>{{ item.title }}</h3>
+        <p>{{ item.text }}</p>
+      </article>
+    </div>
+  </div>
+</section>
+<section class="wrap section">
+  <div class="section-top">
+    <div>
+      <p class="eyebrow">NAŠE HODNOTY</p>
+      <h2>Na čom staviame spoluprácu.</h2>
+    </div>
+  </div>
+  <div class="card-grid">
+    <mat-card *ngFor="let value of values" appearance="outlined"
+      ><mat-card-content
+        ><h3>{{ value.title }}</h3>
+        <p>{{ value.text }}</p></mat-card-content
+      ></mat-card
+    >
+  </div>
+</section>
+<section class="wrap section article">
+  <h2>Naše ciele</h2>
+  <p>
+    Hlavným cieľom je vybudovať a dlhodobo udržiavať interdisciplinárnu
+    univerzitnú platformu, ktorá spája vzdelávanie, výskum a aplikačné
+    aktivity univerzity s potrebami samosprávy, verejných inštitúcií, firiem a
+    občianskej spoločnosti.
+  </p>
+  <ul>
+    <li *ngFor="let goal of goals">{{ goal }}</li>
+  </ul>
+  <h2>Obsah činnosti</h2>
+  <ul>
+    <li *ngFor="let area of areas">
+      <strong>{{ area.title }}</strong> – {{ area.text }}
+    </li>
+  </ul>
+</section>
+<section class="wrap section article">
+  <h2>Naše priestory</h2>
+  <p>
+    SmartLab sídli na Hlavnej 5 v Trnave. Na <strong>1. poschodí</strong> sú
+    učebne a priestory na výučbu, workshopy a skupinové aktivity. Na
+    <strong>2. poschodí</strong> sú kancelárske a pracovné priestory pre
+    výskum, spoluprácu a projekty.
   </p>
   <a mat-flat-button routerLink="/prilezitosti-pre-studentov"
     >Objaviť príležitosti ↗</a
   ><sl-state
     title="Galériu pripravujeme"
-    message="Fotografie priestorov a podrobné informácie zverejníme po dodaní schválených podkladov."
+    message="Fotografie priestorov zverejníme po schválení podkladov na použitie."
   ></sl-state>
 </section>

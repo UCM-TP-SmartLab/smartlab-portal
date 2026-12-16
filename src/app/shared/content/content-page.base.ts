@@ -78,6 +78,10 @@ export abstract class ContentPageBase {
           .map((entry) => ({
             ...entry,
             safeUrl: normalizeHttpsUrl(entry.url || ""),
+            paragraphs: entry.body
+              .split(/\n\s*\n/)
+              .map((p) => p.trim())
+              .filter(Boolean),
             registrationOpen: isUpcomingEvent(
               entry.date,
               entry.end,

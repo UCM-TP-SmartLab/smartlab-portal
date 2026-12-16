@@ -55,6 +55,14 @@ export function validateInterval(
   return from.utc < to.utc ? null : "interval";
 }
 export function formatInstant(value: string): string {
+  // Kalendárny dátum bez času (napr. dátum článku) sa zobrazí bez hodiny.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return new Intl.DateTimeFormat("sk-SK", {
+      timeZone: "UTC",
+      day: "numeric",
+      month: "numeric",
+      year: "numeric",
+    }).format(new Date(`${value}T00:00:00Z`));
   return new Intl.DateTimeFormat("sk-SK", {
     timeZone: "Europe/Bratislava",
     day: "numeric",

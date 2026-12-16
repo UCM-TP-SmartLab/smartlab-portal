@@ -47,7 +47,7 @@
           <span *ngIf="view.config.demo" class="badge">Ukážkový obsah</span>
           <p *ngIf="entry.date">{{ entry.date | instant }}</p>
           <p *ngIf="entry.author">Autor: {{ entry.author }}</p>
-          <p>{{ entry.body }}</p>
+          <p *ngFor="let paragraph of entry.paragraphs">{{ paragraph }}</p>
           <a
             *ngIf="entry.safeUrl && (!view.isEvents || entry.registrationOpen)"
             mat-stroked-button
