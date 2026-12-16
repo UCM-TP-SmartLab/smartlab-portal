@@ -55,12 +55,21 @@ Priečinok `hosting-upload/` je v `.gitignore`. Pred novým stiahnutím ho zmaž
 ## Krok 2: Priprav `.env`
 
 1. V `hosting-upload/` skopíruj `.env.example` ako `.env` (vedľa `app/`,
-   **nie** do `public/`).
-2. Doplň `DB_NAME`, `DB_USER` a `DB_PASSWORD`. Názov a login sú vo WebAdmine
-   (Databázy → databáza → Prihlasovacie údaje). Heslo je to, ktoré si zadal
-   pri vytváraní databázy. `DB_HOST`, `DB_PORT`, `ADMIN_PERSON_IDS` a
-   `ALLOWED_ORIGINS` sú už vyplnené.
-3. `.env` nikam necommituj. Git ho ignoruje.
+   **nie** do `public/`):
+
+   ```powershell
+   Copy-Item hosting-upload\.env.example hosting-upload\.env
+   ```
+
+2. Otvor ho (`notepad hosting-upload\.env`) a doplň `DB_NAME`, `DB_USER`
+   a `DB_PASSWORD`. Názov a login sú vo WebAdmine (Databázy → databáza →
+   Prihlasovacie údaje). Heslo je to, ktoré si zadal pri vytváraní databázy.
+   **Heslo nechaj v úvodzovkách** (`DB_PASSWORD="..."`), potom môže
+   obsahovať akékoľvek znaky. `DB_HOST`, `DB_PORT`, `ADMIN_PERSON_IDS`
+   a `ALLOWED_ORIGINS` sú už vyplnené.
+3. Komentáre v `.env` začínajú `;`. PHP číta `.env` ako INI súbor, kde `#`
+   nie je komentár a riadok s `#` a zátvorkou zhodí celé API (chyba 500).
+4. `.env` nikam necommituj. Git ho ignoruje.
 
 ## Krok 3: PHP 8.4 pre subdoménu
 
@@ -83,9 +92,19 @@ Nahraj z `hosting-upload/` do priečinka subdomény:
 Koreňový `.htaccess` z balíka zatiaľ **nenahrávaj**, prepísal by `.htaccess`
 starého webu (krok 7).
 
-Súbory začínajúce bodkou niektoré FTP klienty skrývajú. Vo FileZille:
-Server → Vynútiť zobrazovanie skrytých súborov. Over, že na serveri sú
-`public/.htaccess`, `public/api/.htaccess`, `app/.htaccess` a `.env`.
+**WebFTP vo WebAdmine (Monsta FTP):** WebAdmin → Služby → `balla-it.net` →
+Pokročilá konfigurácia → FTP účty → login → Prihlásenie pomocou webového FTP
+klienta. Prejdi do `balla-it.net / sub / timovy-projekt`. V Prieskumníkovi
+Windows otvor `hosting-upload`, označ `public`, `app` a `.env` a pretiahni ich
+myšou do zoznamu súborov v Monsta FTP. Počkaj, kým nahrávanie skončí.
+Rozbalenie zipu na serveri bežná verzia Monsta FTP nepodporuje, preto sa
+nahrávajú priečinky.
+
+Súbory začínajúce bodkou (`.htaccess`, `.env`) niektoré FTP klienty
+nezobrazujú. Vo FileZille: Server → Vynútiť zobrazovanie skrytých súborov.
+V Monsta FTP ich nemusí byť vidieť. Že sa nahrali, overí krok 6:
+`/api/spaces` vráti JSON iba s `public/api/.htaccess` a `.env`,
+obnovenie `/rezervacie` funguje iba s `public/.htaccess`.
 
 ## Krok 5: Prepni koreňový adresár na `public`
 
@@ -151,7 +170,8 @@ Až keď krok 6 prešiel:
    (starý `index.html`, `domov/`, `main-*.js`, `chunk-*.js`, `styles-*.css`,
    `.htaccess`, …).
 2. Nahraj koreňový `.htaccess` z balíka. Zakazuje prístup k `.env`, keby
-   sa koreňový adresár niekedy omylom vrátil späť.
+   sa koreňový adresár niekedy omylom vrátil späť. Prepíše aj starý
+   `.htaccess`, ak ho FTP klient nezobrazuje a nedal sa zmazať.
 
 ## Ďalšie nasadenie (aktualizácia)
 
@@ -168,7 +188,7 @@ Až keď krok 6 prešiel:
 | Príznak | Pravdepodobná príčina |
 |---|---|
 | `/api/spaces` vráti **503** | zlé `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` alebo `DB_PORT` v `.env` |
-| `/api/...` vráti **500** | `.env` alebo `app/` nie je vedľa `public/` (index.php ich hľadá o dva priečinky vyššie) |
+| `/api/...` vráti **500** | `.env` alebo `app/` nie je vedľa `public/` (index.php ich hľadá o dva priečinky vyššie), alebo `.env` má chybu syntaxe (komentár s `#`, heslo bez úvodzoviek so znakom `;`) |
 | `/api/spaces` vráti **HTML stránku 404** | chýba `public/api/.htaccess` (skrytý súbor sa nenahral) |
 | obnovenie `/rezervacie` alebo `/administracia` skončí **404** | chýba `public/index.csr.html` alebo `public/.htaccess` |
 | prihlásenie alebo uloženie rezervácie vráti **403** | stránka nie je otvorená na `https://timovy-projekt.balla-it.net` (`ALLOWED_ORIGINS`), alebo neplatný CSRF token: obnov stránku a skús znova |
