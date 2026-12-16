@@ -1,23 +1,25 @@
 # Nasadenie na WebSupport (frontend + PHP API)
 
-Stav k 16. 12. 2026. Predpoklady:
+Stav k 16. 12. 2026 (vetva `deploy`, frontend napojený na API v PR #21).
 
-- databáza je pripravená podľa [websupport-databaza.md](websupport-databaza.md),
-- zmeny sú pushnuté do vetvy `deploy` a CI na nej prešlo.
+Predpoklady:
 
-Výsledok: `https://timovy-projekt.balla-it.net` zobrazuje statický web ako
-doteraz a na `https://timovy-projekt.balla-it.net/api/...` odpovedá backend.
-Prihlásenie a rezervácie vo webovom rozhraní pribudnú až s napojením
-frontendu ([frontend-napojenie-na-backend.md](frontend-napojenie-na-backend.md)).
-Dovtedy sa API overuje z PowerShellu (krok 6).
+- databáza je pripravená podľa [websupport-databaza.md](websupport-databaza.md)
+  (schéma, `seed.sql`, zmenené heslá demo účtov),
+- posledný beh CI na vetve `deploy` je zelený.
+
+Výsledok: `https://timovy-projekt.balla-it.net` zobrazuje web a cez
+prihlásenie umožňuje rezervácie a ich schvaľovanie. Backend odpovedá na
+`https://timovy-projekt.balla-it.net/api/...`.
 
 ## Rozloženie na hostingu
 
 ```
 sub/timovy-projekt/        <- priečinok subdomény
 ├── public/                <- KOREŇ WEBU (vlastný koreňový adresár)
-│   ├── index.html, domov/, ... (statický frontend)
-│   ├── .htaccess          (pekné URL, 404)
+│   ├── index.html, domov/, ... (prerenderované stránky)
+│   ├── index.csr.html     (prihlásené časti a detail zdroja)
+│   ├── .htaccess          (pekné URL, 404, klientske cesty, /api)
 │   └── api/
 │       ├── index.php      (vstup API)
 │       └── .htaccess      (všetko pod /api/ -> index.php)
@@ -31,10 +33,11 @@ webu sa tak nikdy nedostanú, ani keď sa v `public/` niečo pokazí.
 
 ## Krok 1: Stiahni balík
 
-Balík zostavuje CI pri každom pushi (`scripts/package-hosting.sh`).
+Balík zostavuje CI pri každom pushi (`scripts/package-hosting.sh`) ako
+artefakt `hosting-upload`. Artefakty sa držia 7 dní.
 
-V prehliadači: GitHub → repo → **Actions** → posledný beh **CI** na vetve
-`deploy` → dole **Artifacts** → **hosting-upload** (zip). Rozbaľ ho.
+V prehliadači: GitHub → repo → **Actions** → posledný zelený beh **CI** na
+vetve `deploy` → dole **Artifacts** → **hosting-upload** (zip). Rozbaľ ho.
 
 Alebo cez `gh` v priečinku projektu:
 
@@ -46,32 +49,32 @@ $run = gh run list --branch deploy --workflow CI --status success --limit 1 --js
 gh run download $run -n hosting-upload -D hosting-upload
 ```
 
-Priečinok `hosting-upload/` je v `.gitignore`.
+Priečinok `hosting-upload/` je v `.gitignore`. Pred novým stiahnutím ho zmaž,
+`gh` do existujúceho priečinka nestiahne.
 
 ## Krok 2: Priprav `.env`
 
-1. V rozbalenom balíku skopíruj `.env.example` ako `.env` (vedľa `app/`,
+1. V `hosting-upload/` skopíruj `.env.example` ako `.env` (vedľa `app/`,
    **nie** do `public/`).
-2. Doplň `DB_NAME`, `DB_USER` a `DB_PASSWORD` z WebAdminu (Databázy →
-   databáza → Prihlasovacie údaje). Heslo je to, ktoré si zadal pri vytváraní
-   databázy. `DB_HOST`, `DB_PORT`, `ADMIN_PERSON_IDS` a `ALLOWED_ORIGINS` sú
-   už vyplnené.
+2. Doplň `DB_NAME`, `DB_USER` a `DB_PASSWORD`. Názov a login sú vo WebAdmine
+   (Databázy → databáza → Prihlasovacie údaje). Heslo je to, ktoré si zadal
+   pri vytváraní databázy. `DB_HOST`, `DB_PORT`, `ADMIN_PERSON_IDS` a
+   `ALLOWED_ORIGINS` sú už vyplnené.
 3. `.env` nikam necommituj. Git ho ignoruje.
 
 ## Krok 3: PHP 8.4 pre subdoménu
 
 WebAdmin → **Služby** → `balla-it.net` → **Web** → služba subdomény
 `timovy-projekt` → **Zobrazenie webového obsahu** → PHP verzia **8.4** →
-uložiť. Súčasný statický web PHP nepoužíva, takže zmena mu neublíži.
+uložiť. Starý statický web PHP nepoužíva, takže zmena mu neublíži.
 
 ## Krok 4: Nahraj súbory (FTP/SFTP alebo WebFTP)
 
 Priečinok subdomény je zvyčajne `/balla-it.net/sub/timovy-projekt/`. Over si
-to vo WebAdmine pri službe subdomény. Dnes v ňom leží starý statický web
-(`index.html`, `domov/`, `.htaccess`, …). Kým neprepneš koreňový adresár,
-nechaj ho tak, aby web fungoval.
+to vo WebAdmine pri službe subdomény. Ak v ňom leží starý web (`index.html`,
+`domov/`, `.htaccess`, …), nechaj ho tak, kým neprepneš koreňový adresár.
 
-Nahraj z balíka do priečinka subdomény:
+Nahraj z `hosting-upload/` do priečinka subdomény:
 
 1. priečinok `public/`,
 2. priečinok `app/`,
@@ -80,9 +83,9 @@ Nahraj z balíka do priečinka subdomény:
 Koreňový `.htaccess` z balíka zatiaľ **nenahrávaj**, prepísal by `.htaccess`
 starého webu (krok 7).
 
-Súbory začínajúce bodkou (`.htaccess`, `.env`) niektoré FTP klienty skrývajú.
-Vo FileZille: Server → Vynútiť zobrazovanie skrytých súborov. Over, že
-`public/.htaccess`, `public/api/.htaccess` a `app/.htaccess` sú na serveri.
+Súbory začínajúce bodkou niektoré FTP klienty skrývajú. Vo FileZille:
+Server → Vynútiť zobrazovanie skrytých súborov. Over, že na serveri sú
+`public/.htaccess`, `public/api/.htaccess`, `app/.htaccess` a `.env`.
 
 ## Krok 5: Prepni koreňový adresár na `public`
 
@@ -94,21 +97,22 @@ subdomény (v tvare, aký WebAdmin ponúka, napr. `sub/timovy-projekt/public`)
 
 ## Krok 6: Over
 
-Web:
+### 6.1 Z PowerShellu
+
+Web musí vrátiť `200`:
 
 ```powershell
 curl.exe -s -o NUL -w "%{http_code}`n" https://timovy-projekt.balla-it.net/domov/
 ```
 
-Očakávané: `200`.
-
-API (vráti 8 priestorov zo `seed.sql`):
+API musí vypísať 8 priestorov zo `seed.sql`:
 
 ```powershell
 Invoke-RestMethod https://timovy-projekt.balla-it.net/api/spaces | Select-Object -ExpandProperty data | Format-Table id, name, capacity
 ```
 
-Tajné súbory nesmú byť dostupné. Obe adresy majú vrátiť `404` (alebo `403`):
+Tajné súbory nesmú byť dostupné. Obe adresy majú vrátiť `404` alebo `403`,
+nikdy nie `200`:
 
 ```powershell
 curl.exe -s -o NUL -w "%{http_code}`n" https://timovy-projekt.balla-it.net/.env
@@ -118,18 +122,26 @@ curl.exe -s -o NUL -w "%{http_code}`n" https://timovy-projekt.balla-it.net/.env
 curl.exe -s -o NUL -w "%{http_code}`n" https://timovy-projekt.balla-it.net/app/Core/Database.php
 ```
 
-Prihlásenie (heslo z `.secrets/demo-ucty.md`):
+### 6.2 V prehliadači
 
-```powershell
-$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-$body = @{ email = 'novak1@ucm.sk'; password = 'HESLO-Z-DEMO-UCTY' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri https://timovy-projekt.balla-it.net/api/auth/login -ContentType 'application/json' -Body $body -WebSession $s
-Invoke-RestMethod https://timovy-projekt.balla-it.net/api/auth/me -WebSession $s
-$s.Cookies.GetCookies('https://timovy-projekt.balla-it.net') | Select-Object Name, Secure, HttpOnly
-```
+Prihlasovacie údaje demo účtov má správca nasadenia lokálne v
+`.secrets/demo-ucty.md` (nie je v repe).
 
-Očakávané: login aj `me` vrátia `user` s rolami a `csrfToken`, cookie
-`PHPSESSID` má `Secure = True` a `HttpOnly = True`.
+1. Na `https://timovy-projekt.balla-it.net/prihlasenie` sa prihlás ako
+   **novak1@ucm.sk** (študent).
+2. Vytvor rezerváciu priestoru **Zasadacka A** na budúci pracovný deň, napr.
+   10:00–11:00. Otváracie hodiny zo `seed.sql`: Po–Pi 8:00–19:00,
+   So 8:00–17:00, v nedeľu zatvorené. Rezervácia sa objaví v zozname ako
+   *Čaká na schválenie*.
+3. Obnov stránku na `/rezervacie`. Musí sa načítať, nie skončiť na 404
+   (overuje fallback na `index.csr.html`).
+4. Odhlás sa a na `/administracia/prihlasenie` sa prihlás ako
+   **javorova1@ucm.sk** (správca Zasadacej A, osoba 6, zároveň administrátor).
+5. Rezervácia musí byť vo fronte. Schváľ ju.
+6. Znova sa prihlás ako študent. Rezervácia má stav *Schválená*.
+
+Voliteľne skontroluj session cookie v prehliadači (DevTools → Application →
+Cookies). `PHPSESSID` má mať príznaky `Secure` a `HttpOnly`.
 
 ## Krok 7: Uprac starý web
 
@@ -143,12 +155,13 @@ Až keď krok 6 prešiel:
 
 ## Ďalšie nasadenie (aktualizácia)
 
-1. Stiahni nový balík (krok 1).
+1. Stiahni nový balík z posledného zeleného CI na `deploy` (krok 1).
 2. Obsah `public/` na serveri zmaž a nahraj nový. Frontend má súbory
    s hashom v názve, takže staré by sa inak hromadili.
 3. `app/` prepíš novým.
-4. `.env` nechaj tak. Meň ho, iba ak pribudne nová premenná v
-   `deploy/backend.env.example`.
+4. `.env` ani nastavenia WebAdminu nemeň. `.env` uprav, iba ak pribudne nová
+   premenná v `deploy/backend.env.example`.
+5. Zopakuj krok 6.
 
 ## Riešenie problémov
 
@@ -156,7 +169,12 @@ Až keď krok 6 prešiel:
 |---|---|
 | `/api/spaces` vráti **503** | zlé `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` alebo `DB_PORT` v `.env` |
 | `/api/...` vráti **500** | `.env` alebo `app/` nie je vedľa `public/` (index.php ich hľadá o dva priečinky vyššie) |
-| `/api/spaces` vráti **404 HTML** stránku webu | chýba `public/api/.htaccess` (skrytý súbor sa nenahral) |
+| `/api/spaces` vráti **HTML stránku 404** | chýba `public/api/.htaccess` (skrytý súbor sa nenahral) |
+| obnovenie `/rezervacie` alebo `/administracia` skončí **404** | chýba `public/index.csr.html` alebo `public/.htaccess` |
+| prihlásenie alebo uloženie rezervácie vráti **403** | stránka nie je otvorená na `https://timovy-projekt.balla-it.net` (`ALLOWED_ORIGINS`), alebo neplatný CSRF token: obnov stránku a skús znova |
+| prihlásenie vráti **401** | zlé heslo, alebo účet nemá stav `aktivny` |
+| uloženie vráti **401** („Prihláste sa…“) | relácia vypršala: prihlás sa znova |
+| rezervácia sa neuloží (**400**) | termín je v minulosti, mimo otváracích hodín alebo koliduje s inou rezerváciou. Text chyby z backendu sa zobrazí vo formulári |
 | web vráti **403** alebo starý obsah | koreňový adresár nie je `…/public`, alebo sa zmena ešte neprejavila |
 | `/.env` vráti **200** | koreňový adresár ukazuje na priečinok subdomény, nie na `public/`. Hneď oprav krok 5 a zmeň heslo k databáze |
 
