@@ -7,6 +7,8 @@ Thumbs.db
 .idea/
 .vscode/
 /dist/
+/docs/
+/AGENTS.md
 /hosting-upload/
 /.angular/
 /out-tsc/
