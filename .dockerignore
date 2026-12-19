@@ -1,0 +1,15 @@
+.git
+node_modules
+dist
+.angular
+out-tsc
+hosting-upload
+test-results
+playwright-report
+.secrets
+.superpowers
+.env
+backend/.env
+*.docx
+*.pptx
+*.log

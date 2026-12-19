@@ -34,6 +34,26 @@ Na skúšku schválenia vytvorte rezerváciu ako študent, potom v tej istej kar
 cez hlavičku prejdite do administrácie a zvoľte správcu. Nepoužite obnovenie
 stránky medzi krokmi.
 
+## Lokálne testovanie v Dockeri
+
+Celú stránku (frontend, PHP API a MySQL 8.4) spustí Docker Desktop. Kontajner
+napodobňuje hosting: Apache + PHP 8.4, koreň webu `public/` s `deploy/.htaccess`,
+API pod `/api`, `app/` a `.env` mimo koreňa webu.
+
+```sh
+docker compose up --build
+```
+
+- Web: `http://localhost:8080`, prihlasovacie údaje sú v `database/mysql/seed.sql`
+  (správca `javorova1@ucm.sk`, `ADMIN_PERSON_IDS=6`).
+- MySQL: `localhost:3307`, root/`root`, databáza `smartlab`.
+- Adminer: `docker compose --profile tools up`, potom `http://localhost:8081`.
+
+Schéma a seed sa nahrajú iba pri prvom štarte. Databázu nanovo pripraví
+`docker compose down -v`. Zmeny v `backend/app` sa prejavia hneď, zmeny
+frontendu až po `docker compose up --build`. Konfiguráciu API má
+`docker/backend.env` (iba lokálne testovacie heslá).
+
 ## Produkčný build a hosting
 
 ```sh

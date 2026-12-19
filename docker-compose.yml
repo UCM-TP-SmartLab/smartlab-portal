@@ -1,0 +1,54 @@
+# Lokálne testovanie celej stránky (frontend + PHP API + MySQL) v Docker Desktope.
+#   docker compose up --build              -> http://localhost:8080
+#   docker compose --profile tools up      -> aj Adminer na http://localhost:8081
+#   docker compose down -v                 -> zmaže databázu, pri ďalšom štarte
+#                                             sa znovu nahrá schéma a seed
+services:
+  db:
+    image: mysql:8.4
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: smartlab
+      MYSQL_USER: smartlab_user
+      MYSQL_PASSWORD: smartlab_local
+    volumes:
+      - db-data:/var/lib/mysql
+      # Spustia sa iba pri prvom štarte s prázdnym volume db-data.
+      - ./database/mysql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/mysql/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      # Cez TCP: počas inicializácie beží dočasný server bez siete.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/backend.env:/var/www/smartlab/.env:ro
+      # Zmeny v PHP kóde sa prejavia bez rebuildu, frontend potrebuje --build.
+      - ./backend/app:/var/www/smartlab/app:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  adminer:
+    image: adminer
+    profiles: [tools]
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "8081:8080"
+    depends_on:
+      - db
+
+volumes:
+  db-data:
